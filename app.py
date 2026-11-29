@@ -3926,6 +3926,44 @@ async def reset_password_action(
     }
 
 
+@app.get("/api/admin/reset-requests/resolved")
+async def get_resolved_reset_requests(
+    _admin: Dict[str, object] = Depends(require_permission("resets"))
+):
+    """آخر الطلبات التي أُغلقت (للتراجع لو أُغلق طلب بالخطأ)."""
+    conn, _ = get_db()
+    c = conn.cursor()
+    c.execute("""SELECT r.id, r.sap_id, r.user_name, r.created_at, u.department
+                 FROM reset_requests r
+                 LEFT JOIN users u ON r.sap_id = u.sap_id
+                 WHERE r.status = 'resolved'
+                 ORDER BY r.created_at DESC LIMIT 50""")
+    rows = c.fetchall()
+    conn.close()
+    return [
+        {"request_id": r[0], "sap_id": r[1], "name": r[2], "date": str(r[3]), "department": r[4]}
+        for r in rows
+    ]
+
+
+@app.post("/api/admin/reset-requests/{request_id}/reopen")
+async def reopen_reset_request(
+    request_id: int,
+    _admin: Dict[str, object] = Depends(require_permission("resets")),
+):
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    c.execute(
+        "UPDATE reset_requests SET status = 'pending' WHERE id = %s"
+        if is_pg
+        else "UPDATE reset_requests SET status = 'pending' WHERE id = ?",
+        (request_id,),
+    )
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": "تمت إعادة الطلب إلى المعلّقة."}
+
+
 @app.post("/api/admin/users/{sap_id}/set-password")
 async def admin_set_user_password(
     sap_id: str,

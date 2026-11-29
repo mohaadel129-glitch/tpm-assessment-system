@@ -1056,6 +1056,10 @@
                     <button onclick="loadResetRequests()" class="text-xs bg-amber-200 text-amber-900 px-2 py-1 rounded-lg font-bold">تحديث الإشعارات</button>
                 </div>
                 <div id="reset-requests-list" class="space-y-2 text-xs"></div>
+                <div class="pt-3 border-t border-amber-200/70">
+                    <button onclick="loadResolvedResets()" class="text-xs bg-white border border-amber-200 text-amber-900 px-3 py-1.5 rounded-lg font-bold">عرض الطلبات المنتهية (للتراجع)</button>
+                    <div id="resolved-resets-list" class="space-y-2 text-xs mt-2"></div>
+                </div>
             </div>
 
             <!-- ج. معرض الصور ورفع صور متعددة -->
@@ -3987,6 +3991,28 @@
                     </div>
                 </div>
             `).join('');
+        }
+
+        async function loadResolvedResets() {
+            const res = await apiFetch('/api/admin/reset-requests/resolved');
+            const reqs = await res.json();
+            const cont = document.getElementById('resolved-resets-list');
+            if (!res.ok || !Array.isArray(reqs) || reqs.length === 0) {
+                cont.innerHTML = '<p class="text-slate-500">لا توجد طلبات منتهية.</p>';
+                return;
+            }
+            cont.innerHTML = reqs.map(r => `
+                <div class="p-3 bg-white/80 border border-amber-100 rounded-2xl flex justify-between items-center gap-2">
+                    <div><span class="font-bold text-slate-800">${r.name}</span> (SAP: ${r.sap_id}) <span class="text-slate-400">${(r.date || '').slice(0, 16)}</span></div>
+                    <button onclick="reopenReset('${r.request_id}')" class="bg-amber-500 text-white px-3 py-1 rounded-lg text-xs font-bold">إعادة فتح الطلب</button>
+                </div>
+            `).join('');
+        }
+
+        async function reopenReset(reqId) {
+            await apiFetch(`/api/admin/reset-requests/${reqId}/reopen`, { method: 'POST' });
+            loadResetRequests();
+            loadResolvedResets();
         }
 
         async function resolveReset(reqId, sapId, newPass = '') {
