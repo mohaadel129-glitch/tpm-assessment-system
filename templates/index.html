@@ -923,6 +923,9 @@
                 <aside class="w-full lg:w-64 flex-shrink-0 lg:sticky lg:top-20">
                     <div class="bg-white/95 backdrop-blur-sm rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 p-2.5">
                         <div class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible no-scrollbar" id="admin-tabs">
+                            <button type="button" data-perm="users" onclick="switchAdminTab('admin-tab-activity')" data-tab="admin-tab-activity" class="admin-tab-btn shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
+                                <span>👁️</span><span>نشاط المشتركين</span>
+                            </button>
                             <button type="button" data-super-only="1" onclick="switchAdminTab('admin-tab-settings')" data-tab="admin-tab-settings" class="admin-tab-btn admin-tab-active shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
                                 <span><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span>إعدادات حساب الأدمن</span>
                             </button>
@@ -963,9 +966,6 @@
                             </button>
                             <button type="button" data-perm="users" onclick="switchAdminTab('admin-tab-workstatus')" data-tab="admin-tab-workstatus" class="admin-tab-btn shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
                                 <span><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span><span>الحالة والورديات</span>
-                            </button>
-                            <button type="button" data-perm="users" onclick="switchAdminTab('admin-tab-activity')" data-tab="admin-tab-activity" class="admin-tab-btn shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
-                                <span>👁️</span><span>نشاط المشتركين</span>
                             </button>
                             <button type="button" data-perm="teams" onclick="switchAdminTab('admin-tab-eval-criteria')" data-tab="admin-tab-eval-criteria" class="admin-tab-btn shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
                                 <span><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span><span>بنود تقييم الأعضاء</span>
@@ -3025,6 +3025,7 @@
             document.querySelectorAll('.admin-tab-btn').forEach(btn => {
                 btn.classList.toggle('admin-tab-active', btn.dataset.tab === tabId);
             });
+            try { const ab = document.querySelector('.admin-tab-btn.admin-tab-active'); if (ab && ab.scrollIntoView) ab.scrollIntoView({block:'nearest', inline:'center'}); } catch (e) {}
             if (tabId === 'admin-tab-analytics') { loadAnalytics(); loadTpmHealth(); loadTeamsCompare(); }
             if (tabId === 'admin-tab-skills') loadSkills();
             if (tabId === 'admin-tab-pending') loadPendingAttempts();
@@ -3375,7 +3376,7 @@
             if (selfPassBtn) selfPassBtn.classList.toggle('hidden', role !== 'admin');
 
             // اختيار أول تبويب ظاهر تلقائيًا
-            const firstVisibleBtn = document.querySelector('#admin-tabs .admin-tab-btn:not(.hidden)');
+            const firstVisibleBtn = document.querySelector('#admin-tabs .admin-tab-btn:not(.hidden):not([data-tab="admin-tab-activity"])');
             if (firstVisibleBtn) {
                 switchAdminTab(firstVisibleBtn.dataset.tab);
             }
@@ -4546,7 +4547,7 @@
                 const target = document.querySelector(`[data-tab="${tabId}"]`);
                 if (target && !target.classList.contains('hidden')) { switchAdminTab(tabId); return; }
             }
-            const first = document.querySelector('#admin-tabs .admin-tab-btn:not(.hidden)');
+            const first = document.querySelector('#admin-tabs .admin-tab-btn:not(.hidden):not([data-tab="admin-tab-activity"])');
             if (first) switchAdminTab(first.dataset.tab);
             if (tabId) alert('هذا القسم غير متاح لصلاحياتك — تم فتح أول قسم متاح.');
         }
