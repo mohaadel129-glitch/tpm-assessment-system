@@ -1,1 +1,7 @@
-{"rewrites": [{"source": "/(.*)","destination": "/api/index.py"}]}
+{
+  "rewrites": [{"source": "/(.*)", "destination": "/api/index.py"}],
+  "headers": [
+    {"source": "/static/fonts/(.*)\\.woff2", "headers": [{"key": "Cache-Control", "value": "public, max-age=2592000, immutable"}]},
+    {"source": "/static/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=86400"}]}
+  ]
+}
