@@ -136,6 +136,8 @@ def _norm_leave_type(v) -> Optional[str]:
         return "بالخصم"
     if "مخطط" in s:
         return "مخططة"
+    if "شغال" in s or "عمل" in s or "حضور" in s:
+        return "شغال"  # سجل صريح بيوم عمل — آلية الاستثناء من عطلة الجمعة/السبت
     return None
 
 
@@ -192,7 +194,7 @@ async def upload_leaves(file: UploadFile = File(...), admin: Dict = Depends(get_
             errors.append(f"سطر {n}: الرقم الساب فارغ")
             continue
         if not ltype:
-            errors.append(f"سطر {n}: نوع الإجازة يجب أن يكون «مخططة» أو «بالخصم»")
+            errors.append(f"سطر {n}: نوع الإجازة يجب أن يكون «مخططة» أو «بالخصم» أو «شغال» (استثناء يوم عمل)")
             continue
         if not ldate:
             errors.append(f"سطر {n}: التاريخ غير مفهوم — اكتبه بصيغة سنة-شهر-يوم (مثال 2026-11-30)")
@@ -234,8 +236,12 @@ async def upload_leaves(file: UploadFile = File(...), admin: Dict = Depends(get_
             items.sort()
             if len(items) == 1:
                 ldate, ltype = items[0]
-                title = f"حالتك يوم {ldate}: إجازة {ltype}"
-                body = "سجّلت الإدارة لك إجازة في هذا اليوم."
+                if ltype == "شغال":
+                    title = f"حالتك يوم {ldate}: شغال (استثناء)"
+                    body = "سجّلت الإدارة لك يوم عمل استثنائي في هذا اليوم."
+                else:
+                    title = f"حالتك يوم {ldate}: إجازة {ltype}"
+                    body = "سجّلت الإدارة لك إجازة في هذا اليوم."
             else:
                 first, last = items[0][0], items[-1][0]
                 title = f"تم تسجيل {len(items)} يوم إجازة لك"
@@ -446,19 +452,55 @@ def admin_day_overview(day: str = "", admin: Dict = Depends(get_current_admin)):
         out = []
         for sap, name, dept in users:
             sap = str(sap)
+            shift = shift_map.get(sap, "")
+            leave = leave_map.get(sap)
+            if leave:
+                status = leave
+            else:
+                wd = date.fromisoformat(d).weekday()
+                if wd == 4:
+                    status = OFFICIAL_OFF
+                elif wd == 5 and (not shift or shift == "صباحية"):
+                    status = OFFICIAL_OFF
+                else:
+                    status = "شغال"
             out.append({
                 "sap_id": sap,
                 "name": name,
                 "department": dept,
-                "status": leave_map.get(sap, "شغال"),
-                "shift": shift_map.get(sap, ""),
+                "status": status,
+                "shift": shift,
             })
         return {"date": d, "members": out}
     finally:
         conn.close()
 
 
+OFFICIAL_OFF = "إجازة رسمية"
+
+
 # ==================== واجهة الموظف ====================
+
+def _weekend_default(c, is_pg: bool, sap: str, d_iso: str) -> Optional[str]:
+    """قواعد عطلة الأسبوع المعتمدة: الجمعة إجازة رسمية للجميع؛ السبت إجازة رسمية
+    للوردية الأولى (الصباحية — ومن لا وردية مسجلة له يُعامل معاملتها)، بينما
+    الورديتان الثانية والثالثة أيام عمل عادية. يرجع None لو اليوم عمل عادي."""
+    wd = date.fromisoformat(d_iso).weekday()  # الاثنين=0 ... الجمعة=4، السبت=5
+    if wd == 4:
+        return OFFICIAL_OFF
+    if wd == 5:
+        sh = _member_shift_for(c, is_pg, sap, d_iso)
+        if ((sh or {}).get("shift") or "صباحية") == "صباحية":
+            return OFFICIAL_OFF
+    return None
+
+
+def _resolve_status(c, is_pg: bool, sap: str, d_iso: str, leave_type: Optional[str]) -> str:
+    """الحالة النهائية ليوم: السجل الصريح (بما فيه «شغال» الاستثنائي) يكسب،
+    ثم قاعدة عطلة الأسبوع، ثم الافتراضي شغال."""
+    if leave_type:
+        return leave_type
+    return _weekend_default(c, is_pg, sap, d_iso) or "شغال"
 
 def _member_status_map(c, is_pg: bool, sap: str, d_from: str, d_to: str) -> Dict[str, str]:
     ph = _ph(is_pg)
@@ -466,7 +508,14 @@ def _member_status_map(c, is_pg: bool, sap: str, d_from: str, d_to: str) -> Dict
         f"SELECT leave_date, leave_type FROM member_leaves WHERE sap_id = {ph} AND leave_date >= {ph} AND leave_date <= {ph}",
         (sap, d_from, d_to),
     )
-    return {r[0]: r[1] for r in c.fetchall()}
+    leaves = {r[0]: r[1] for r in c.fetchall()}
+    out = {}
+    d, end = date.fromisoformat(d_from), date.fromisoformat(d_to)
+    while d <= end:
+        iso = d.isoformat()
+        out[iso] = _resolve_status(c, is_pg, sap, iso, leaves.get(iso))
+        d += timedelta(days=1)
+    return out
 
 
 def _member_shift_for(c, is_pg: bool, sap: str, d: str) -> Optional[Dict[str, str]]:
@@ -507,10 +556,10 @@ def my_work_status(user: Dict = Depends(get_current_user)):
         today = date.today()
         tomorrow = today + timedelta(days=1)
         horizon = today + timedelta(days=14)
-        leaves = _member_status_map(c, is_pg, sap, today.isoformat(), horizon.isoformat())
+        statuses = _member_status_map(c, is_pg, sap, today.isoformat(), horizon.isoformat())
 
         def _status(d: date) -> str:
-            return leaves.get(d.isoformat(), "شغال")
+            return statuses[d.isoformat()]
 
         days = [
             {"date": (today + timedelta(days=i)).isoformat(),
@@ -561,13 +610,16 @@ def maybe_v6_daily():
             )
             if c.fetchone()[0] > 0:
                 continue
-            ltype = leave_map.get(sap)
-            if ltype:
-                title = f"حالة الغد {tomorrow}: إجازة {ltype}"
-                body = "غدًا إجازة مسجلة لك. بالتوفيق."
-            else:
+            status = _resolve_status(c, is_pg, sap, tomorrow, leave_map.get(sap))
+            if status == "شغال":
                 title = f"حالة الغد {tomorrow}: شغال"
                 body = "غدًا يوم عمل عادي. تفاصيل ورديتك في صفحتك الشخصية."
+            elif status == OFFICIAL_OFF:
+                title = f"حالة الغد {tomorrow}: إجازة رسمية"
+                body = "غدًا إجازة رسمية. بالتوفيق."
+            else:
+                title = f"حالة الغد {tomorrow}: إجازة {status}"
+                body = "غدًا إجازة مسجلة لك. بالتوفيق."
             create_notification(c, is_pg, sap, title, body, "profile")
             sent += 1
         if sent:
