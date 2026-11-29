@@ -4282,8 +4282,14 @@ async def list_exams(
 
     for r in rows:
         exam_id, name, duration, depts_json, teams_json, is_active, valid_until = r
-        depts = json.loads(depts_json) if depts_json else ["الكل"]
-        teams_target = json.loads(teams_json) if teams_json else ["الكل"]
+        try:
+            depts = json.loads(depts_json) if depts_json else ["الكل"]
+        except Exception:
+            depts = ["الكل"]
+        try:
+            teams_target = json.loads(teams_json) if teams_json else ["الكل"]
+        except Exception:
+            teams_target = ["الكل"]
         is_expired = True if valid_until and valid_until < now else False
         already_attempted, retake_allowed, in_progress = False, False, False
 
