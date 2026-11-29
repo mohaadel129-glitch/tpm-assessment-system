@@ -9,3 +9,4 @@ cloudinary
 reportlab
 arabic-reshaper
 python-bidi
+pywebpush
