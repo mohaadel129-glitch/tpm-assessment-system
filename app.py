@@ -659,8 +659,74 @@ def init_db_tables():
 
         conn.commit()
         conn.close()
+        return True
     except Exception as e:
         print(f"Lazy Database Init Exception: {e}")
+        return False
+
+
+# ---- تسريع فتح الصفحة الرئيسية: تهيئة الجداول والجولات اليومية لا تتكرر في كل زيارة ----
+_SCHEMA_READY = False
+_DAILY_DONE = None
+
+
+def _schema_fingerprint() -> str:
+    """بصمة لكود الجداول: تتغير تلقائيًا مع أي نشر جديد، فتُعاد التهيئة مرة واحدة فقط بعده."""
+    import hashlib as _h
+    h = _h.sha256()
+    for name in ("app.py", "shared.py", "v5_routes.py", "v6_routes.py", "eval_routes.py", "email_routes.py"):
+        try:
+            h.update((BASE_DIR / name).read_bytes())
+        except Exception:
+            pass
+    return h.hexdigest()
+
+
+def ensure_db_ready():
+    global _SCHEMA_READY
+    if _SCHEMA_READY:
+        return
+    fp = _schema_fingerprint()
+    try:
+        conn, is_pg = get_db()
+        c = conn.cursor()
+        p = "%s" if is_pg else "?"
+        c.execute("CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT)")
+        conn.commit()
+        c.execute(f"SELECT v FROM app_meta WHERE k = {p}", ("schema_fp",))
+        row = c.fetchone()
+        conn.close()
+        if row and row[0] == fp:
+            _SCHEMA_READY = True
+            return
+    except Exception as e:
+        print(f"ensure_db_ready check failed: {e}")
+    if init_db_tables():
+        try:
+            conn, is_pg = get_db()
+            c = conn.cursor()
+            p = "%s" if is_pg else "?"
+            c.execute(
+                f"INSERT INTO app_meta (k, v) VALUES ({p}, {p}) ON CONFLICT (k) DO UPDATE SET v = {p}",
+                ("schema_fp", fp, fp),
+            )
+            conn.commit()
+            conn.close()
+            _SCHEMA_READY = True
+        except Exception as e:
+            print(f"ensure_db_ready store failed: {e}")
+
+
+def run_daily_jobs_once():
+    """الجولات اليومية (نسخ احتياطي، تذكيرات، إشعارات الغد) مرة واحدة يوميًا لكل نسخة سيرفر."""
+    global _DAILY_DONE
+    today = datetime.now().strftime("%Y-%m-%d")
+    if _DAILY_DONE == today:
+        return
+    _DAILY_DONE = today
+    maybe_auto_backup()
+    maybe_v5_daily()
+    maybe_v6_daily()
 
 
 def get_level(percentage: float) -> str:
@@ -2194,10 +2260,8 @@ async def download_auto_backup(backup_id: int, _admin: Dict[str, object] = Depen
 @app.get("/", response_class=HTMLResponse)
 async def serve_home(request: Request):
     try:
-        init_db_tables()
-        maybe_auto_backup()
-        maybe_v5_daily()
-        maybe_v6_daily()
+        ensure_db_ready()
+        run_daily_jobs_once()
     except Exception:
         pass
     return templates.TemplateResponse(request, "index.html", {})
