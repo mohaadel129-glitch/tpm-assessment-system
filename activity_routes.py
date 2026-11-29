@@ -9,7 +9,7 @@ from typing import Dict
 
 from fastapi import APIRouter, Depends
 
-from shared import get_current_user, get_db, require_permission
+from shared import ensure_column, get_current_user, get_db, require_permission
 
 router = APIRouter()
 
@@ -23,16 +23,8 @@ def _utc_now() -> str:
 
 
 def init_activity_tables(c, is_pg: bool):
-    if is_pg:
-        c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TEXT")
-        c.execute("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS read_at TEXT")
-    else:
-        c.execute("PRAGMA table_info(users)")
-        if "last_seen_at" not in {r[1] for r in c.fetchall()}:
-            c.execute("ALTER TABLE users ADD COLUMN last_seen_at TEXT")
-        c.execute("PRAGMA table_info(notifications)")
-        if "read_at" not in {r[1] for r in c.fetchall()}:
-            c.execute("ALTER TABLE notifications ADD COLUMN read_at TEXT")
+    ensure_column(c, is_pg, "users", "last_seen_at", "TEXT")
+    ensure_column(c, is_pg, "notifications", "read_at", "TEXT")
 
 
 @router.post("/api/user/ping")

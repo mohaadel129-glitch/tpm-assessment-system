@@ -22,7 +22,7 @@ from typing import Dict, Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from shared import create_notification, get_current_user, get_db, hash_password
+from shared import create_notification, ensure_column, get_current_user, get_db, hash_password
 
 router = APIRouter()
 
@@ -59,16 +59,8 @@ def _parse(s) -> datetime:
 
 def init_email_tables(c, is_pg: bool, id_type: str, ts_default: str):
     """تُستدعى من init_db_tables في app.py. تضيف أعمدة الإيميل للمستخدمين بدون لمس أي بيانات قائمة."""
-    if is_pg:
-        c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT DEFAULT ''")
-        c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER DEFAULT 0")
-    else:
-        c.execute("PRAGMA table_info(users)")
-        cols = {r[1] for r in c.fetchall()}
-        if "email" not in cols:
-            c.execute("ALTER TABLE users ADD COLUMN email TEXT DEFAULT ''")
-        if "email_verified" not in cols:
-            c.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
+    ensure_column(c, is_pg, "users", "email", "TEXT DEFAULT ''")
+    ensure_column(c, is_pg, "users", "email_verified", "INTEGER DEFAULT 0")
 
     c.execute(f"""CREATE TABLE IF NOT EXISTS email_tokens (
         id {id_type},

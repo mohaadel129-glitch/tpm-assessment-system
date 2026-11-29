@@ -701,10 +701,13 @@ def _schema_fingerprint() -> str:
 
 
 def ensure_db_ready():
+    """تهيئة الجداول مرة واحدة لكل نشر، ولا تعطّل فتح الصفحة أبدًا:
+    على PostgreSQL نسخة واحدة فقط تهيّئ (advisory lock) والباقي يكمل فورًا."""
     global _SCHEMA_READY
     if _SCHEMA_READY:
         return
     fp = _schema_fingerprint()
+    lock_conn = None
     try:
         conn, is_pg = get_db()
         c = conn.cursor()
@@ -713,26 +716,43 @@ def ensure_db_ready():
         conn.commit()
         c.execute(f"SELECT v FROM app_meta WHERE k = {p}", ("schema_fp",))
         row = c.fetchone()
-        conn.close()
         if row and row[0] == fp:
-            _SCHEMA_READY = True
-            return
-    except Exception as e:
-        print(f"ensure_db_ready check failed: {e}")
-    if init_db_tables():
-        try:
-            conn, is_pg = get_db()
-            c = conn.cursor()
-            p = "%s" if is_pg else "?"
-            c.execute(
-                f"INSERT INTO app_meta (k, v) VALUES ({p}, {p}) ON CONFLICT (k) DO UPDATE SET v = {p}",
-                ("schema_fp", fp, fp),
-            )
-            conn.commit()
             conn.close()
             _SCHEMA_READY = True
-        except Exception as e:
-            print(f"ensure_db_ready store failed: {e}")
+            return
+        if is_pg:
+            c.execute("SELECT pg_try_advisory_lock(727301)")
+            got = c.fetchone()[0]
+            conn.commit()
+            if not got:
+                conn.close()
+                return  # نسخة أخرى تهيّئ الآن، لا ننتظرها
+            lock_conn = conn
+        else:
+            conn.close()
+    except Exception as e:
+        print(f"ensure_db_ready check failed: {e}")
+        return
+    try:
+        if init_db_tables():
+            conn2, is_pg2 = get_db()
+            c2 = conn2.cursor()
+            p2 = "%s" if is_pg2 else "?"
+            c2.execute(
+                f"INSERT INTO app_meta (k, v) VALUES ({p2}, {p2}) ON CONFLICT (k) DO UPDATE SET v = {p2}",
+                ("schema_fp", fp, fp),
+            )
+            conn2.commit()
+            conn2.close()
+            _SCHEMA_READY = True
+    except Exception as e:
+        print(f"ensure_db_ready init failed: {e}")
+    finally:
+        if lock_conn is not None:
+            try:
+                lock_conn.close()  # يغلق الجلسة فيُفرج عن الـadvisory lock
+            except Exception:
+                pass
 
 
 def run_daily_jobs_once():

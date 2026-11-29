@@ -196,3 +196,19 @@ def notify_all_admins(c, is_pg: bool, title: str, body: str = "", link_tab: str 
         pass
     for sap in set(saps):
         create_notification(c, is_pg, sap, title, body, link_tab)
+
+
+def ensure_column(c, is_pg: bool, table: str, column: str, ddl_type: str):
+    """يضيف عمودًا فقط لو غير موجود، بدون ALTER (وبالتالي بدون قفل حصري) لو العمود موجود فعلًا."""
+    if is_pg:
+        c.execute(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = %s AND column_name = %s AND table_schema = current_schema()",
+            (table, column),
+        )
+        if c.fetchone():
+            return
+        c.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {ddl_type}")
+    else:
+        c.execute(f"PRAGMA table_info({table})")
+        if column not in {r[1] for r in c.fetchall()}:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}")
