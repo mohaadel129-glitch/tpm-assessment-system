@@ -1,0 +1,33 @@
+/* IBM Plex Sans Arabic + Tajawal — served locally */
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:300; font-display:swap;
+  src:url('/static/fonts/plex-300-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:300; font-display:swap;
+  src:url('/static/fonts/plex-300-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:400; font-display:swap;
+  src:url('/static/fonts/plex-400-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:400; font-display:swap;
+  src:url('/static/fonts/plex-400-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:500; font-display:swap;
+  src:url('/static/fonts/plex-500-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:500; font-display:swap;
+  src:url('/static/fonts/plex-500-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:600; font-display:swap;
+  src:url('/static/fonts/plex-600-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:600; font-display:swap;
+  src:url('/static/fonts/plex-600-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:700; font-display:swap;
+  src:url('/static/fonts/plex-700-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'IBM Plex Sans Arabic'; font-style:normal; font-weight:700; font-display:swap;
+  src:url('/static/fonts/plex-700-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+@font-face { font-family:'Tajawal'; font-style:normal; font-weight:700; font-display:swap;
+  src:url('/static/fonts/tajawal-700-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'Tajawal'; font-style:normal; font-weight:700; font-display:swap;
+  src:url('/static/fonts/tajawal-700-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+@font-face { font-family:'Tajawal'; font-style:normal; font-weight:800; font-display:swap;
+  src:url('/static/fonts/tajawal-800-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'Tajawal'; font-style:normal; font-weight:800; font-display:swap;
+  src:url('/static/fonts/tajawal-800-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+@font-face { font-family:'Tajawal'; font-style:normal; font-weight:900; font-display:swap;
+  src:url('/static/fonts/tajawal-900-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+0660-0669,U+06F0-06F9; }
+@font-face { font-family:'Tajawal'; font-style:normal; font-weight:900; font-display:swap;
+  src:url('/static/fonts/tajawal-900-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
