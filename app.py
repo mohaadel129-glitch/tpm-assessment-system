@@ -35,12 +35,19 @@ from psycopg2.extras import RealDictCursor
 
 app = FastAPI(title="Enterprise Skill Matrix & Assessment System")
 
-# مفاتيح الصلاحيات المتاحة لحسابات الأدمن الفرعية (المديرين العاديين)
-# الأدمن المركزي (admin_settings) يملك كل الصلاحيات دائمًا تلقائيًا
-ADMIN_PERMISSION_KEYS = [
-    "resets", "gallery", "create", "manage", "users", "teams", "analytics", "skills",
-    "suggestions", "appreciation", "backup", "content", "full_access",
-]
+# ==================== الوحدات المشتركة (فصل الكود لوحدات) ====================
+from shared import (
+    ADMIN_PERMISSION_KEYS, BASE_DIR, DATABASE_URL, create_notification,
+    create_token, decode_token, get_current_admin, get_current_super_admin,
+    get_current_user, get_db, hash_password, is_hashed_password, notify_all_admins,
+    require_permission, verify_password,
+)
+from eval_routes import router as eval_router, seed_eval_criteria
+
+app.include_router(eval_router)
+from v5_routes import router as v5_router, init_v5_tables, maybe_v5_daily
+app.include_router(v5_router)
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 # مهام أعضاء الفريق المتاحة (تُستخدم عند تعيين الأفراد في الفرق)
 TEAM_MEMBER_ROLES = [
@@ -49,127 +56,10 @@ TEAM_MEMBER_ROLES = [
     "قائد الحلقة A", "قائد الحلقة B", "قائد الحلقة C",
 ]
 
-# ==================== تشفير كلمات المرور (بدون أي مكتبات خارجية) ====================
-PBKDF2_ITERATIONS = 260000
-
-
-def hash_password(password: str) -> str:
-    salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS
-    )
-    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt}${dk.hex()}"
-
-
-def verify_password(password: str, stored: str) -> bool:
-    """يتحقق من كلمة المرور. يدعم كلمات المرور القديمة المخزّنة كنص صريح توافقًا رجعيًا
-    (لضمان استمرار عمل تسجيل الدخول لكل المستخدمين الحاليين دون أي تعطيل)."""
-    if not stored or password is None:
-        return False
-    if stored.startswith("pbkdf2_sha256$"):
-        try:
-            _, iterations, salt, hash_hex = stored.split("$")
-            dk = hashlib.pbkdf2_hmac(
-                "sha256", password.encode("utf-8"), salt.encode("utf-8"), int(iterations)
-            )
-            return hmac.compare_digest(dk.hex(), hash_hex)
-        except Exception:
-            return False
-    # توافق رجعي: كلمة مرور قديمة مخزّنة كنص صريح من قبل هذا التحديث
-    return hmac.compare_digest(stored, password)
-
-
-def is_hashed_password(stored: str) -> bool:
-    return bool(stored) and stored.startswith("pbkdf2_sha256$")
-
-
-# ==================== جلسات الدخول الموقّعة (بدون أي مكتبات خارجية) ====================
-# ملحوظة هامة للنشر: الأفضل ضبط متغيّر بيئة SECRET_KEY ثابت وسرّي يدويًا على السيرفر.
-# إن لم يكن مضبوطًا، نشتق مفتاحًا احتياطيًا مستقرًا من DATABASE_URL (ثابت بين كل تشغيل)
-# بدلاً من توليد مفتاح عشوائي جديد في كل مرة، لتفادي إبطال كل جلسات الدخول عند أي
-# إعادة تشغيل للسيرفر (وهو الخطأ الذي كان يظهر كـ "انتهت صلاحية الجلسة أو أنها غير صالحة").
-SECRET_KEY = os.getenv("SECRET_KEY") or hashlib.sha256(
-    (os.getenv("DATABASE_URL", "") or "tpm-assessment-system-default-seed-CHANGE-ME").encode("utf-8")
-).hexdigest()
-TOKEN_VALID_HOURS = 12
-
-
-def create_token(payload: Dict[str, object]) -> str:
-    data = dict(payload)
-    data["exp"] = time.time() + TOKEN_VALID_HOURS * 3600
-    raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
-    b64 = base64.urlsafe_b64encode(raw).decode("utf-8")
-    sig = hmac.new(SECRET_KEY.encode("utf-8"), b64.encode("utf-8"), hashlib.sha256).hexdigest()
-    return f"{b64}.{sig}"
-
-
-def decode_token(token: str) -> Dict[str, object]:
-    try:
-        b64, sig = token.split(".")
-        expected_sig = hmac.new(
-            SECRET_KEY.encode("utf-8"), b64.encode("utf-8"), hashlib.sha256
-        ).hexdigest()
-        if not hmac.compare_digest(sig, expected_sig):
-            raise ValueError("invalid signature")
-        data = json.loads(base64.urlsafe_b64decode(b64.encode("utf-8")))
-        if data.get("exp", 0) < time.time():
-            raise ValueError("expired")
-        return data
-    except Exception:
-        raise HTTPException(
-            status_code=401, detail="انتهت صلاحية الجلسة أو أنها غير صالحة، يرجى تسجيل الدخول مرة أخرى."
-        )
-
-
-async def get_current_user(authorization: Optional[str] = Header(None)) -> Dict[str, object]:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="يلزم تسجيل الدخول أولاً.")
-    payload = decode_token(authorization.split(" ", 1)[1])
-    if payload.get("type") != "user":
-        raise HTTPException(status_code=401, detail="جلسة غير صالحة.")
-    return payload
-
-
-async def get_current_admin(authorization: Optional[str] = Header(None)) -> Dict[str, object]:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="يلزم تسجيل دخول الإدارة أولاً.")
-    payload = decode_token(authorization.split(" ", 1)[1])
-    if payload.get("type") not in ("admin", "super_admin"):
-        raise HTTPException(status_code=401, detail="جلسة إدارة غير صالحة.")
-    return payload
-
-
-async def get_current_super_admin(
-    admin: Dict[str, object] = Depends(get_current_admin)
-) -> Dict[str, object]:
-    if admin.get("type") == "super_admin":
-        return admin
-    # صلاحية "كل الصلاحيات" تمنح نفس إمكانيات الأدمن المركزي بالكامل، لو الأدمن المركزي منحها لشخص بعينه
-    if "full_access" in (admin.get("permissions") or []):
-        return admin
-    raise HTTPException(
-        status_code=403, detail="هذا الإجراء متاح للأدمن المركزي فقط."
-    )
-
-
-def require_permission(perm_key: str):
-    async def _dep(admin: Dict[str, object] = Depends(get_current_admin)):
-        if admin.get("type") == "super_admin":
-            return admin
-        perms = admin.get("permissions") or []
-        if "full_access" in perms or perm_key in perms:
-            return admin
-        raise HTTPException(
-            status_code=403, detail="ليس لديك صلاحية الوصول إلى هذا القسم."
-        )
-    return _dep
-
 # مسار القوالب المتوافق مع بيئة Vercel
-BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-# استدعاء المتغيرات البيئية
-DATABASE_URL = os.getenv("DATABASE_URL", "")
+# إعداد Cloudinary لو مفاتيحه موجودة (رفع الصور والوسائط)
 CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
 CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
 CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
@@ -181,20 +71,6 @@ if CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY:
         api_secret=CLOUDINARY_API_SECRET,
         secure=True,
     )
-
-
-def get_db():
-    if DATABASE_URL:
-        db_url = DATABASE_URL
-        if "sslmode=" not in db_url:
-            db_url += "?sslmode=require" if "?" not in db_url else "&sslmode=require"
-        conn = psycopg2.connect(db_url, connect_timeout=10)
-        return conn, True
-    else:
-        import sqlite3
-
-        conn = sqlite3.connect("/tmp/database.db")
-        return conn, False
 
 
 def init_db_tables():
@@ -652,6 +528,122 @@ def init_db_tables():
             access_type TEXT NOT NULL,
             value TEXT NOT NULL
         )""")
+
+        # 23. بنود تقييم أعضاء الفرق — بنود اللائحة الخاصة بفرق الصيانة الذاتية
+        c.execute(f"""CREATE TABLE IF NOT EXISTS eval_criteria (
+            id {id_type},
+            title TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            max_score INTEGER DEFAULT 10,
+            sort_order INTEGER DEFAULT 0,
+            is_active INTEGER DEFAULT 1,
+            kind TEXT DEFAULT 'positive'
+        )""")
+
+        # 24. تقييمات الأعضاء (تقييم واحد لكل عضو في كل فترة داخل الفريق)
+        c.execute(f"""CREATE TABLE IF NOT EXISTS evaluations (
+            id {id_type},
+            team_id INTEGER NOT NULL,
+            member_sap_id TEXT NOT NULL,
+            evaluator_sap_id TEXT NOT NULL,
+            period_label TEXT NOT NULL,
+            general_note TEXT DEFAULT '',
+            total_pct REAL,
+            created_at TIMESTAMP DEFAULT {ts_default},
+            updated_at TIMESTAMP DEFAULT {ts_default},
+            UNIQUE(team_id, member_sap_id, period_label)
+        )""")
+        # ترحيل: أعمدة الدرجة الخام/القصوى وإقرار الاطلاع (للجداول القديمة)
+        for col, coldef in [("total_score", "REAL"), ("total_max", "REAL"), ("acknowledged_at", "TIMESTAMP"), ("ack_comment", "TEXT")]:
+            try:
+                if is_pg:
+                    c.execute(f"ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS {col} {coldef}")
+                else:
+                    c.execute("PRAGMA table_info(evaluations)")
+                    cols = [r[1] for r in c.fetchall()]
+                    if col not in cols:
+                        c.execute(f"ALTER TABLE evaluations ADD COLUMN {col} {coldef}")
+            except Exception:
+                pass
+
+        # 25. تفاصيل درجات كل بند داخل التقييم
+        c.execute(f"""CREATE TABLE IF NOT EXISTS evaluation_items (
+            id {id_type},
+            evaluation_id INTEGER NOT NULL,
+            criteria_id INTEGER NOT NULL,
+            score REAL DEFAULT 0,
+            note TEXT DEFAULT '',
+            UNIQUE(evaluation_id, criteria_id)
+        )""")
+
+        # 26. التقييم الذاتي للعضو (يقيّم نفسه على نفس البنود قبل/بعد تقييم القائد)
+        c.execute(f"""CREATE TABLE IF NOT EXISTS self_evaluations (
+            id {id_type},
+            team_id INTEGER NOT NULL,
+            member_sap_id TEXT NOT NULL,
+            period_label TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT {ts_default},
+            updated_at TIMESTAMP DEFAULT {ts_default},
+            UNIQUE(team_id, member_sap_id, period_label)
+        )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS self_evaluation_items (
+            id {id_type},
+            self_eval_id INTEGER NOT NULL,
+            criteria_id INTEGER NOT NULL,
+            score REAL DEFAULT 0,
+            UNIQUE(self_eval_id, criteria_id)
+        )""")
+
+        # 27. سجل مخالفات اللائحة — كل سجل يحفظ رقم التكرار والجزاء المطبق وأي خصم درجات
+        c.execute(f"""CREATE TABLE IF NOT EXISTS violation_records (
+            id {id_type},
+            team_id INTEGER NOT NULL,
+            member_sap_id TEXT NOT NULL,
+            criteria_id INTEGER NOT NULL,
+            occurrence_no INTEGER NOT NULL,
+            consequence_text TEXT DEFAULT '',
+            points_deducted REAL DEFAULT 0,
+            period_label TEXT DEFAULT '',
+            note TEXT DEFAULT '',
+            recorded_by TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT {ts_default}
+        )""")
+
+        # 28. الإشعارات الداخلية للمستخدمين
+        c.execute(f"""CREATE TABLE IF NOT EXISTS notifications (
+            id {id_type},
+            sap_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            body TEXT DEFAULT '',
+            link_tab TEXT DEFAULT '',
+            is_read INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT {ts_default}
+        )""")
+
+        # 29. النسخ الاحتياطية التلقائية اليومية (لقطة JSON محفوظة داخل قاعدة البيانات نفسها)
+        c.execute(f"""CREATE TABLE IF NOT EXISTS auto_backups (
+            id {id_type},
+            created_at TIMESTAMP DEFAULT {ts_default},
+            label TEXT DEFAULT '',
+            size_bytes INTEGER DEFAULT 0,
+            data TEXT
+        )""")
+
+        # 30. شريط الأخبار المتحرك في الصفحة الرئيسية
+        c.execute(f"""CREATE TABLE IF NOT EXISTS announcements (
+            id {id_type},
+            text TEXT NOT NULL,
+            is_active INTEGER DEFAULT 1,
+            sort_order INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT {ts_default}
+        )""")
+
+        # زرع بنود اللائحة المعتمدة (يستبدل البنود المؤقتة لو موجودة، ولا يلمس بنودًا خصّصها الأدمن)
+        seed_eval_criteria(c, is_pg)
+
+        # جداول الحزمة الخامسة (قفل الفترات، خطط التطوير، اشتراكات Push، أعمدة الاعتماد)
+        init_v5_tables(c, is_pg, id_type, ts_default)
+
 
         # ملاحظة: تم حذف الإدراج التلقائي لمستخدم تجريبي هنا نهائيًا لمنع رجوعه بعد الحذف
 
@@ -1154,6 +1146,112 @@ def get_public_platform_stats():
         "users_count": users_count,
         "teams_count": teams_count,
     }
+
+
+# ==================== شريط الأخبار المتحرك (الصفحة الرئيسية) ====================
+DEFAULT_ANNOUNCEMENTS = [
+    "أهلًا بكم في منصة التدريب والتقييم الفني لمصنع فوم بنها — تعلّم، اتقيّم، واطّلع على شهاداتك من مكان واحد.",
+    "نصيحة TPM: التنظيف بالفحص هو أول خطوة في الصيانة الذاتية — نظّف معدتك واكتشف العيوب مبكرًا.",
+    "وثّق أعمالك: تسجيل الملاحظات بعد كل نشاط صيانة ذاتية بيحميك وبيطوّر شغل الفريق كله.",
+    "السلامة أولًا: تأكد من فصل مصادر الطاقة واتباع إجراءات LOTO قبل أي تدخل على المعدات.",
+    "تابع لوحة الشرف: الترتيب يتحدث مع كل امتحان وتقييم — المنافسة الإيجابية بترفع مستوى الفرق كلها.",
+]
+
+
+@app.get("/api/public/announcements")
+def get_public_announcements():
+    """عناصر شريط الأخبار المتحرك في الصفحة الرئيسية — بيرجّع نصائح افتراضية لو مفيش إعلانات مفعّلة."""
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    try:
+        c.execute("SELECT id, text FROM announcements WHERE is_active = 1 ORDER BY sort_order, id")
+        items = [{"id": r[0], "text": r[1]} for r in c.fetchall()]
+    except Exception:
+        items = []
+    conn.close()
+    if not items:
+        items = [{"id": 0, "text": t} for t in DEFAULT_ANNOUNCEMENTS]
+    return {"items": items}
+
+
+@app.get("/api/admin/announcements")
+async def list_announcements(_admin: Dict[str, object] = Depends(require_permission("content"))):
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    c.execute("SELECT id, text, is_active, sort_order, created_at FROM announcements ORDER BY sort_order, id")
+    rows = c.fetchall()
+    conn.close()
+    return {"items": [
+        {"id": r[0], "text": r[1], "is_active": bool(r[2]), "sort_order": r[3], "created_at": str(r[4])}
+        for r in rows
+    ]}
+
+
+@app.post("/api/admin/announcements")
+async def create_announcement(
+    payload: Dict[str, object],
+    _admin: Dict[str, object] = Depends(require_permission("content")),
+):
+    text = str(payload.get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="نص الإعلان مطلوب.")
+    if len(text) > 300:
+        raise HTTPException(status_code=400, detail="نص الإعلان طويل جدًا (الحد الأقصى 300 حرف).")
+    is_active = 1 if payload.get("is_active", True) else 0
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    q = (
+        "INSERT INTO announcements (text, is_active, sort_order) VALUES (%s, %s, (SELECT COALESCE(MAX(sort_order),0)+1 FROM announcements)) RETURNING id"
+        if is_pg else
+        "INSERT INTO announcements (text, is_active, sort_order) VALUES (?, ?, (SELECT COALESCE(MAX(sort_order),0)+1 FROM announcements))"
+    )
+    c.execute(q, (text, is_active))
+    if is_pg:
+        new_id = c.fetchone()[0]
+    else:
+        new_id = c.lastrowid
+    conn.commit()
+    conn.close()
+    return {"ok": True, "id": new_id}
+
+
+@app.put("/api/admin/announcements/{ann_id}")
+async def update_announcement(
+    ann_id: int,
+    payload: Dict[str, object],
+    _admin: Dict[str, object] = Depends(require_permission("content")),
+):
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    ph = "%s" if is_pg else "?"
+    if "text" in payload:
+        text = str(payload.get("text") or "").strip()
+        if not text:
+            conn.close()
+            raise HTTPException(status_code=400, detail="نص الإعلان مطلوب.")
+        if len(text) > 300:
+            conn.close()
+            raise HTTPException(status_code=400, detail="نص الإعلان طويل جدًا (الحد الأقصى 300 حرف).")
+        c.execute(f"UPDATE announcements SET text = {ph} WHERE id = {ph}", (text, ann_id))
+    if "is_active" in payload:
+        c.execute(f"UPDATE announcements SET is_active = {ph} WHERE id = {ph}", (1 if payload.get("is_active") else 0, ann_id))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+
+@app.delete("/api/admin/announcements/{ann_id}")
+async def delete_announcement(
+    ann_id: int,
+    _admin: Dict[str, object] = Depends(require_permission("content")),
+):
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    ph = "%s" if is_pg else "?"
+    c.execute(f"DELETE FROM announcements WHERE id = {ph}", (ann_id,))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
 
 
 # ==================== تحكم الأدمن المركزي في ظهور الأجزاء ووضع الصيانة ====================
@@ -1940,6 +2038,12 @@ async def grant_appreciation_certificate(
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)"""
     )
     c.execute(q_ins, (sap_id, user_name, reason_text, admin.get("sap_id"), rank_type, exam_id, exam_name, rank_value))
+    # إشعار للعضو بشهادة التقدير
+    try:
+        rank_note = f" — ترتيبك: {rank_value}" if rank_value else ""
+        create_notification(c, is_pg, sap_id, "حصلت على شهادة تقدير", f"{reason_text}{rank_note}", "profile")
+    except Exception:
+        pass
     conn.commit()
     conn.close()
     return {"status": "success", "message": f"تم منح شهادة تقدير لـ {user_name}.", "rank_value": rank_value}
@@ -2001,10 +2105,88 @@ async def health_check():
         return {"status": "error", "db_connected": False, "message": str(e)}
 
 
+# الجداول المشمولة في النسخة الاحتياطية التلقائية اليومية
+AUTO_BACKUP_TABLES = [
+    "users", "exams", "questions", "submissions", "teams", "user_teams",
+    "eval_criteria", "evaluations", "evaluation_items", "self_evaluations",
+    "self_evaluation_items", "violation_records", "skill_requirements",
+    "skill_overrides", "admins", "appreciation_certificates", "suggestions",
+    "eval_period_locks", "development_actions",
+]
+
+
+def maybe_auto_backup():
+    """نسخة احتياطية تلقائية مرة واحدة في اليوم — لقطة JSON للجداول الأساسية تُحفظ داخل
+    قاعدة البيانات نفسها (تنجو من إعادة تشغيل السيرفر)، مع الاحتفاظ بآخر 7 نسخ فقط."""
+    try:
+        conn, is_pg = get_db()
+        c = conn.cursor()
+        c.execute("SELECT MAX(created_at) FROM auto_backups")
+        last = c.fetchone()[0]
+        today = datetime.now().strftime("%Y-%m-%d")
+        if last and str(last)[:10] == today:
+            conn.close()
+            return
+        snapshot = {}
+        for table in AUTO_BACKUP_TABLES:
+            try:
+                c.execute(f"SELECT * FROM {table}")
+                cols = [d[0] for d in c.description]
+                snapshot[table] = [
+                    dict(zip(cols, [str(v) if v is not None else None for v in row]))
+                    for row in c.fetchall()
+                ]
+            except Exception:
+                continue
+        payload = json.dumps({"created_at": datetime.now().isoformat(), "tables": snapshot}, ensure_ascii=False)
+        q_ins = (
+            "INSERT INTO auto_backups (label, size_bytes, data) VALUES (%s, %s, %s)" if is_pg
+            else "INSERT INTO auto_backups (label, size_bytes, data) VALUES (?, ?, ?)"
+        )
+        c.execute(q_ins, (f"نسخة تلقائية {today}", len(payload.encode("utf-8")), payload))
+        c.execute("DELETE FROM auto_backups WHERE label NOT LIKE 'أرشيف%' AND id NOT IN (SELECT id FROM auto_backups WHERE label NOT LIKE 'أرشيف%' ORDER BY id DESC LIMIT 7)")
+        conn.commit()
+        conn.close()
+        print(f"[BACKUP] تم إنشاء نسخة احتياطية تلقائية: {today} ({len(payload) // 1024} ك.ب)")
+    except Exception as e:
+        print(f"Auto backup exception: {e}")
+
+
+@app.get("/api/admin/backup/auto-list")
+async def list_auto_backups(_admin: Dict[str, object] = Depends(require_permission("backup"))):
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    c.execute("SELECT id, created_at, label, size_bytes FROM auto_backups ORDER BY id DESC LIMIT 10")
+    rows = c.fetchall()
+    conn.close()
+    return [{"id": r[0], "created_at": str(r[1]), "label": r[2] or "", "size_kb": round((r[3] or 0) / 1024, 1)} for r in rows]
+
+
+@app.get("/api/admin/backup/auto/{backup_id}/download")
+async def download_auto_backup(backup_id: int, _admin: Dict[str, object] = Depends(require_permission("backup"))):
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    q = (
+        "SELECT data, label FROM auto_backups WHERE id = %s" if is_pg
+        else "SELECT data, label FROM auto_backups WHERE id = ?"
+    )
+    c.execute(q, (backup_id,))
+    row = c.fetchone()
+    conn.close()
+    if not row or not row[0]:
+        raise HTTPException(status_code=404, detail="النسخة غير موجودة.")
+    return Response(
+        content=row[0], media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="auto-backup-{backup_id}.json"'},
+    )
+
+
 @app.get("/", response_class=HTMLResponse)
 async def serve_home(request: Request):
     try:
         init_db_tables()
+        maybe_auto_backup()
+        maybe_v5_daily()
     except Exception:
         pass
     return templates.TemplateResponse(request, "index.html", {})
@@ -2022,7 +2204,7 @@ def serve_manifest():
         "display": "standalone",
         "orientation": "portrait-primary",
         "background_color": "#f4f5fb",
-        "theme_color": "#4f46e5",
+        "theme_color": "#2563eb",
         "dir": "rtl",
         "lang": "ar",
         "icons": [
@@ -2040,6 +2222,30 @@ def serve_service_worker():
 const CACHE_NAME = 'tpm-platform-v1';
 self.addEventListener('install', (event) => { self.skipWaiting(); });
 self.addEventListener('activate', (event) => { self.clients.claim(); });
+self.addEventListener('push', (event) => {
+    // إشعار فوري من السيرفر (Web Push) — يظهر حتى والمنصة مقفولة
+    let data = {};
+    try { data = event.data.json(); } catch (e) { data = { title: 'إشعار جديد', body: event.data ? event.data.text() : '' }; }
+    event.waitUntil(
+        self.registration.showNotification(data.title || 'منصة فوم بنها', {
+            body: data.body || '',
+            icon: '/api/public/site-image/site-icon-192',
+            badge: '/api/public/site-image/site-icon-192',
+            dir: 'rtl',
+            lang: 'ar',
+            data: { link_tab: data.link_tab || '' },
+        })
+    );
+});
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cls) => {
+            for (const cl of cls) { if ('focus' in cl) return cl.focus(); }
+            return clients.openWindow('/');
+        })
+    );
+});
 self.addEventListener('fetch', (event) => {
     // استراتيجية شبكة أولاً (Network First) — يضمن دايمًا آخر نسخة من المنصة،
     // مع رجوع بسيط للكاش لو الاتصال انقطع مؤقتًا
