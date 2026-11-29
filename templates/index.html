@@ -377,6 +377,8 @@
                         <span class="inline-block text-[11px] font-bold tracking-wide bg-white/10 border border-white/15 text-blue-200 px-3 py-1.5 rounded-full mb-4 w-fit">شركة العربي المتحدة — مصنع فوم بنها</span>
                         <h1 class="font-display text-xl md:text-2xl font-extrabold leading-tight mb-3">منصة التدريب والتقييم الفني<br><span class="hero-shimmer">لمصنع فوم بنها</span></h1>
                         <p class="text-slate-300 text-xs md:text-sm leading-relaxed">منصة موحّدة لتنمية وتقييم مهارات فرق العمل في برنامج الصيانة الإنتاجية الشاملة والتقييم الفني في المهارات المتخصصة، من خلال دورات ومحتوى تدريبي متنوع، واختبارات فورية، وشهادات معتمدة لكل فرد.</p>
+                        <button id="pwa-install-btn" onclick="installPwa()" class="hidden mt-4 w-fit items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg shadow-emerald-900/40 transition-all flex"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> ثبّت المنصة كتطبيق على موبايلك</button>
+                        <p id="pwa-ios-hint" class="hidden mt-3 text-[11px] text-emerald-200 leading-relaxed"></p>
                     </div>
                 </div>
 
@@ -3853,6 +3855,37 @@
                 navigator.serviceWorker.register('/sw.js').catch(() => {});
             });
         }
+
+        // --- PWA: زر التثبيت — يلتقط اقتراح التثبيت الأصلي (أندرويد/كروم) ويعرض زرًا بيّنًا ---
+        let deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('pwa-install-btn');
+            if (btn) btn.classList.remove('hidden');
+        });
+        window.addEventListener('appinstalled', () => {
+            const btn = document.getElementById('pwa-install-btn');
+            if (btn) btn.classList.add('hidden');
+            deferredInstallPrompt = null;
+        });
+        async function installPwa() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            try { await deferredInstallPrompt.userChoice; } catch (e) {}
+            deferredInstallPrompt = null;
+        }
+        // iOS لا يدعم اقتراح التثبيت البرمجي — نعرض خطوات «إضافة إلى الشاشة الرئيسية» بدلًا منه
+        (function () {
+            const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+            const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+            if (!isIos || isStandalone) return;
+            const hint = document.getElementById('pwa-ios-hint');
+            if (hint) {
+                hint.classList.remove('hidden');
+                hint.innerHTML = 'على آيفون: افتح الموقع في <b>Safari</b>، اضغط زر المشاركة، ثم اختار <b>«إضافة إلى الشاشة الرئيسية»</b> — هتظهر المنصة كأيقونة تطبيق عندك.';
+            }
+        })();
 
         async function uploadTpmResults() {
             const fileInput = document.getElementById('tpm-upload-file');
