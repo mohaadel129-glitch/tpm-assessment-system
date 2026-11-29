@@ -584,7 +584,8 @@
                     <button type="submit" class="w-full bg-gradient-to-r from-blue-600 via-cyan-600 to-blue-600 bg-[length:200%_auto] hover:bg-right text-white font-bold py-3.5 rounded-2xl transition-all duration-500 shadow-lg shadow-blue-300/50 hover:shadow-xl hover:-translate-y-0.5">تسجيل الدخول</button>
                 </form>
                 <div class="mt-4 text-center">
-                    <button onclick="requestPasswordResetModal()" class="text-xs text-blue-600 hover:underline font-bold">نسيت كلمة المرور؟ (طلب استعادة من الإدارة)</button>
+                    <button type="button" onclick="forgotPasswordByEmail()" class="text-xs text-blue-600 hover:underline font-bold">نسيت كلمة المرور؟ (استعادة بالإيميل)</button>
+                    <div class="mt-1"><button type="button" onclick="requestPasswordResetModal()" class="text-[11px] text-slate-400 hover:underline">أو اطلب الاستعادة من الإدارة</button></div>
                 </div>
             </div>
             <p class="text-center text-[11px] text-slate-400 font-semibold mt-5">تصميم وإعداد: م. محمد عادل</p>
@@ -831,6 +832,17 @@
                 <div class="pt-5">
                     <h5 class="text-sm font-bold text-slate-700 mb-3"><svg class="ic" aria-hidden="true"><use href="#i-puzzle"/></svg> فرقي ومهامي</h5>
                     <div id="profile-user-teams" class="space-y-2.5"></div>
+                </div>
+                <div id="profile-email-box" class="hidden pt-5 border-t border-slate-100 mt-5">
+                    <h5 class="text-sm font-bold text-slate-700 mb-3">📧 بريدي الإلكتروني (لاستعادة كلمة المرور)</h5>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="email" id="profile-email-input" dir="ltr" class="flex-1 px-4 py-3 border border-slate-200 bg-slate-50/60 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" placeholder="name@example.com">
+                        <button type="button" onclick="saveMyEmail()" class="bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold px-5 py-3 rounded-2xl shadow">حفظ وإرسال التأكيد</button>
+                    </div>
+                    <div class="flex items-center justify-between mt-2 gap-2">
+                        <p id="profile-email-status" class="text-xs"></p>
+                        <button type="button" id="profile-email-resend" onclick="resendMyEmail()" class="hidden text-xs text-blue-600 hover:underline font-bold">إعادة إرسال رابط التأكيد</button>
+                    </div>
                 </div>
                 <div class="pt-5 border-t border-slate-100 mt-5">
                     <h5 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg> حالة العمل والوردية</h5>
@@ -2148,7 +2160,7 @@
             const res = await window.fetch(url, opts);
             // نقاط الدخول العامة (تسجيل الدخول / طلب استعادة كلمة المرور) لا تحتاج توكن أصلاً،
             // وأي 401 منها معناه بيانات دخول خاطئة، وليس "انتهاء جلسة" - فلا نطبّق منطق انتهاء الجلسة عليها
-            const isPublicAuthCall = ['/api/auth/admin-login', '/api/auth/user-login', '/api/auth/request-reset']
+            const isPublicAuthCall = ['/api/auth/admin-login', '/api/auth/user-login', '/api/auth/request-reset', '/api/auth/forgot-password']
                 .some(p => url.includes(p));
             if (res.status === 401 && authToken && !isPublicAuthCall) {
                 // كانت هناك جلسة مسجّلة بالفعل وانتهت صلاحيتها أو أصبحت غير صالحة
@@ -3137,6 +3149,50 @@
             } catch (err) {
                 alert("تعذر الاتصال بالسيرفر!");
             }
+        }
+
+        async function forgotPasswordByEmail() {
+            const ident = prompt("أدخل رقم الساب أو الإيميل المسجّل في حسابك، وسنرسل لك رابط إعادة تعيين كلمة المرور:");
+            if (!ident) return;
+            const fd = new FormData();
+            fd.append('identifier', ident);
+            try {
+                const res = await apiFetch('/api/auth/forgot-password', { method: 'POST', body: fd });
+                const data = await res.json();
+                alert(data.message || data.detail);
+            } catch (e) { alert('تعذّر الاتصال، حاول مرة أخرى.'); }
+        }
+
+        async function loadMyEmail() {
+            const box = document.getElementById('profile-email-box');
+            if (!box) return;
+            try {
+                const res = await apiFetch('/api/user/email');
+                if (!res.ok) return;
+                const d = await res.json();
+                document.getElementById('profile-email-input').value = d.email || '';
+                const st = document.getElementById('profile-email-status');
+                if (!d.email) { st.className = 'text-xs font-semibold text-slate-400'; st.innerText = 'لم تضف إيميلًا بعد.'; }
+                else if (d.verified) { st.className = 'text-xs font-semibold text-emerald-600'; st.innerText = '✅ الإيميل مؤكَّد، تقدر تستعيد كلمة المرور بنفسك.'; }
+                else { st.className = 'text-xs font-semibold text-amber-600'; st.innerText = '⏳ الإيميل غير مؤكَّد بعد. افتح الرابط الذي وصلك على الإيميل.'; }
+                document.getElementById('profile-email-resend').classList.toggle('hidden', !(d.email && !d.verified));
+                box.classList.toggle('hidden', !d.mail_enabled);
+            } catch (e) {}
+        }
+
+        async function saveMyEmail() {
+            const fd = new FormData();
+            fd.append('email', document.getElementById('profile-email-input').value);
+            const res = await apiFetch('/api/user/email', { method: 'POST', body: fd });
+            const d = await res.json();
+            alert(d.message || d.detail || 'تم');
+            loadMyEmail();
+        }
+
+        async function resendMyEmail() {
+            const res = await apiFetch('/api/user/email/resend', { method: 'POST' });
+            const d = await res.json();
+            alert(d.message || d.detail || 'تم');
         }
 
         async function requestPasswordResetModal() {
@@ -4848,6 +4904,7 @@
             document.getElementById('profile-user-sap').innerText = `SAP: ${currentUser.sap_id}`;
             document.getElementById('profile-user-role').innerText = currentUser.role || '';
             document.getElementById('profile-user-dept').innerText = `الإدارة: ${currentUser.department || ''}`;
+            loadMyEmail();
 
             const avatarBox = document.getElementById('profile-user-avatar');
             avatarBox.innerHTML = (currentUser.name || '؟').trim().charAt(0);

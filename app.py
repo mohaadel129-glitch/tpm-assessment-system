@@ -49,6 +49,8 @@ from v5_routes import router as v5_router, init_v5_tables, maybe_v5_daily
 app.include_router(v5_router)
 from v6_routes import router as v6_router, init_v6_tables, maybe_v6_daily
 app.include_router(v6_router)
+from email_routes import router as email_router, init_email_tables
+app.include_router(email_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 # مهام أعضاء الفريق المتاحة (تُستخدم عند تعيين الأفراد في الفرق)
@@ -648,6 +650,9 @@ def init_db_tables():
 
         # جداول الحزمة السادسة (حالة العمل اليومية والورديات)
         init_v6_tables(c, is_pg, id_type, ts_default)
+
+        # الإيميل وتأكيده ونسيت كلمة المرور
+        init_email_tables(c, is_pg, id_type, ts_default)
 
 
         # ملاحظة: تم حذف الإدراج التلقائي لمستخدم تجريبي هنا نهائيًا لمنع رجوعه بعد الحذف
