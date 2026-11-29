@@ -4811,13 +4811,9 @@
 
         async function loadUserExamsList() {
             const res = await apiFetch(`/api/exams?department=${encodeURIComponent(currentUser.department)}&sap_id=${encodeURIComponent(currentUser.sap_id)}`);
+            const exams = await res.json();
             const cont = document.getElementById('user-exams-cards-container');
-            let exams = [];
-            try { exams = await res.json(); } catch (err) { exams = null; }
-            if (!res.ok || !Array.isArray(exams)) {
-                cont.innerHTML = '<p class="text-rose-600 text-sm font-bold">تعذّر تحميل الامتحانات الآن' + ((exams && exams.detail) ? ': ' + exams.detail : '') + '. حدّث الصفحة أو سجّل دخولك من جديد.</p>';
-                return;
-            }
+            
             if (exams.length === 0) {
                 cont.innerHTML = '<p class="text-slate-500 text-sm">لا توجد اختبارات مخصصة لإدارتك حالياً.</p>';
                 return;
