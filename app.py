@@ -47,6 +47,8 @@ from eval_routes import router as eval_router, seed_eval_criteria
 app.include_router(eval_router)
 from v5_routes import router as v5_router, init_v5_tables, maybe_v5_daily
 app.include_router(v5_router)
+from v6_routes import router as v6_router, init_v6_tables, maybe_v6_daily
+app.include_router(v6_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 # مهام أعضاء الفريق المتاحة (تُستخدم عند تعيين الأفراد في الفرق)
@@ -643,6 +645,9 @@ def init_db_tables():
 
         # جداول الحزمة الخامسة (قفل الفترات، خطط التطوير، اشتراكات Push، أعمدة الاعتماد)
         init_v5_tables(c, is_pg, id_type, ts_default)
+
+        # جداول الحزمة السادسة (حالة العمل اليومية والورديات)
+        init_v6_tables(c, is_pg, id_type, ts_default)
 
 
         # ملاحظة: تم حذف الإدراج التلقائي لمستخدم تجريبي هنا نهائيًا لمنع رجوعه بعد الحذف
@@ -2187,6 +2192,7 @@ async def serve_home(request: Request):
         init_db_tables()
         maybe_auto_backup()
         maybe_v5_daily()
+        maybe_v6_daily()
     except Exception:
         pass
     return templates.TemplateResponse(request, "index.html", {})
