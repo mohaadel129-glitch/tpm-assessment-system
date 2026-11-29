@@ -602,13 +602,16 @@ def maybe_v6_daily():
         c.execute(f"SELECT sap_id, leave_type FROM member_leaves WHERE leave_date = {ph}", (tomorrow,))
         leave_map = {str(r[0]): r[1] for r in c.fetchall()}
 
+        # استعلام واحد لكل من أُرسل له إشعار الغد بدل استعلام لكل موظف
+        c.execute(
+            f"SELECT DISTINCT sap_id FROM notifications WHERE title LIKE {ph}",
+            (f"حالة الغد {tomorrow}%",),
+        )
+        already = {str(r[0]) for r in c.fetchall()}
+
         sent = 0
         for sap in saps:
-            c.execute(
-                f"SELECT COUNT(*) FROM notifications WHERE sap_id = {ph} AND title LIKE {ph}",
-                (sap, f"حالة الغد {tomorrow}%"),
-            )
-            if c.fetchone()[0] > 0:
+            if sap in already:
                 continue
             status = _resolve_status(c, is_pg, sap, tomorrow, leave_map.get(sap))
             if status == "شغال":
