@@ -53,6 +53,21 @@ from email_routes import router as email_router, init_email_tables
 app.include_router(email_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
+
+@app.middleware("http")
+async def static_cache_headers(request: Request, call_next):
+    """تخزين مؤقت للأصول الثابتة على جهاز العضو (الخطوط أيامًا، الشعارات ساعة) لتسريع الزيارات التالية."""
+    response = await call_next(request)
+    if request.method == "GET" and response.status_code == 200:
+        p = request.url.path
+        if p.startswith("/static/fonts/") and p.endswith(".woff2"):
+            response.headers["Cache-Control"] = "public, max-age=2592000, immutable"
+        elif p.startswith("/static/"):
+            response.headers["Cache-Control"] = "public, max-age=86400"
+        elif p.startswith("/api/public/logo/") or p.startswith("/api/public/site-image/") or p == "/api/public/name-font":
+            response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
 # مهام أعضاء الفريق المتاحة (تُستخدم عند تعيين الأفراد في الفرق)
 TEAM_MEMBER_ROLES = [
     "قائد الفريق", "ميسر الفريق", "اداري الفريق", "عضو الفريق",
