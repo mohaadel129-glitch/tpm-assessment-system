@@ -51,6 +51,8 @@ from v6_routes import router as v6_router, init_v6_tables, maybe_v6_daily
 app.include_router(v6_router)
 from email_routes import router as email_router, init_email_tables
 app.include_router(email_router)
+from activity_routes import router as activity_router, init_activity_tables
+app.include_router(activity_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -668,6 +670,7 @@ def init_db_tables():
 
         # الإيميل وتأكيده ونسيت كلمة المرور
         init_email_tables(c, is_pg, id_type, ts_default)
+        init_activity_tables(c, is_pg)
 
 
         # ملاحظة: تم حذف الإدراج التلقائي لمستخدم تجريبي هنا نهائيًا لمنع رجوعه بعد الحذف
@@ -689,7 +692,7 @@ def _schema_fingerprint() -> str:
     """بصمة لكود الجداول: تتغير تلقائيًا مع أي نشر جديد، فتُعاد التهيئة مرة واحدة فقط بعده."""
     import hashlib as _h
     h = _h.sha256()
-    for name in ("app.py", "shared.py", "v5_routes.py", "v6_routes.py", "eval_routes.py", "email_routes.py"):
+    for name in ("app.py", "shared.py", "v5_routes.py", "v6_routes.py", "eval_routes.py", "email_routes.py", "activity_routes.py"):
         try:
             h.update((BASE_DIR / name).read_bytes())
         except Exception:

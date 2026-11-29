@@ -943,6 +943,11 @@ async def delete_violation(
 
 # ==================== الإشعارات ====================
 
+def _now_utc_str() -> str:
+    from datetime import datetime as _dt
+    return _dt.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+
 @router.get("/api/user/notifications")
 async def get_my_notifications(current_user: Dict[str, object] = Depends(get_current_user)):
     sap_id = current_user.get("sap_id")
@@ -983,16 +988,16 @@ async def mark_notifications_read(
     c = conn.cursor()
     if notif_id:
         q = (
-            "UPDATE notifications SET is_read = 1 WHERE id = %s AND sap_id = %s" if is_pg
-            else "UPDATE notifications SET is_read = 1 WHERE id = ? AND sap_id = ?"
+            "UPDATE notifications SET is_read = 1, read_at = COALESCE(read_at, %s) WHERE id = %s AND sap_id = %s" if is_pg
+            else "UPDATE notifications SET is_read = 1, read_at = COALESCE(read_at, ?) WHERE id = ? AND sap_id = ?"
         )
-        c.execute(q, (notif_id, sap_id))
+        c.execute(q, (_now_utc_str(), notif_id, sap_id))
     else:
         q = (
-            "UPDATE notifications SET is_read = 1 WHERE sap_id = %s" if is_pg
-            else "UPDATE notifications SET is_read = 1 WHERE sap_id = ?"
+            "UPDATE notifications SET is_read = 1, read_at = COALESCE(read_at, %s) WHERE sap_id = %s AND is_read = 0" if is_pg
+            else "UPDATE notifications SET is_read = 1, read_at = COALESCE(read_at, ?) WHERE sap_id = ? AND is_read = 0"
         )
-        c.execute(q, (sap_id,))
+        c.execute(q, (_now_utc_str(), sap_id))
     conn.commit()
     conn.close()
     return {"message": "تم."}
