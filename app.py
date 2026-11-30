@@ -63,6 +63,8 @@ from admin_reset_routes import router as admin_reset_router
 app.include_router(admin_reset_router)
 from session_routes import router as session_router, init_session_tables, issue_session
 app.include_router(session_router)
+from media_usage_routes import router as media_usage_router
+app.include_router(media_usage_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 

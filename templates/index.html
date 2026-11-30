@@ -1087,6 +1087,20 @@
                     <div id="db-usage-tables" class="text-[10px] text-slate-400 flex flex-wrap gap-x-3 gap-y-1"></div>
                     <p class="text-[10px] text-slate-400">تنبيه تلقائي للأدمن المركزي فقط عند 70% و90% من الحد المجاني (500 ميجا).</p>
                 </div>
+                <div id="media-usage-card" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-sm font-bold text-slate-800">🖼️ الصور والملفات (Cloudinary)</h4>
+                        <button onclick="loadMediaUsage(true)" class="text-[11px] font-bold text-blue-600 hover:underline">تحديث</button>
+                    </div>
+                    <div class="flex items-end justify-between">
+                        <span id="media-usage-pct" class="text-3xl font-extrabold text-slate-800">--%</span>
+                        <span id="media-usage-text" class="text-[11px] font-bold text-slate-500 text-left">جارِ القياس...</span>
+                    </div>
+                    <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden"><div id="media-usage-bar" class="h-full rounded-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                    <p id="media-usage-note" class="text-[11px] text-slate-500 leading-relaxed"></p>
+                    <div id="media-usage-modules" class="text-[10px] text-slate-400 flex flex-wrap gap-x-3 gap-y-1"></div>
+                    <p class="text-[10px] text-slate-400">النسبة من الرصيد الشهري المجاني (25 رصيد = تخزين + ترافيك + تحويلات). تنبيه تلقائي للأدمن المركزي عند 70% و90%.</p>
+                </div>
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <input type="text" id="adm-set-sap" placeholder="رقم SAP" class="px-3 py-2.5 border border-slate-200 bg-slate-50/60 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-all">
                     <input type="text" id="adm-set-name" placeholder="اسم الأدمن" class="px-3 py-2.5 border border-slate-200 bg-slate-50/60 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-all">
@@ -3163,7 +3177,7 @@
             if (tabId === 'admin-tab-content') { if (!contentAdminTab) switchContentAdminTab('training'); }
             if (tabId === 'admin-tab-eval-criteria') { loadEvalCriteriaAdmin(); loadEvalOverviewAdmin(); loadViolationsOverviewAdmin(); loadPendingEvalsAdmin(); loadPeriodsAdmin(); loadDevActionsAdmin(); }
             if (tabId === 'admin-tab-backup') loadAutoBackupsAdmin();
-            if (tabId === 'admin-tab-settings' && currentUser && currentUser.role === 'super_admin') loadDbUsage();
+            if (tabId === 'admin-tab-settings' && currentUser && currentUser.role === 'super_admin') { loadDbUsage(); loadMediaUsage(); }
             if (tabId === 'admin-tab-announcements') loadAnnouncements();
         }
 
@@ -5312,6 +5326,27 @@
                 ? 'قربت تمتلئ! لو وصلت 500 ميجا القاعدة بتبقى للقراءة فقط. قلّل البيانات أو رقّي الخطة.'
                 : (u.level === 'warn' ? 'المساحة بدأت تقل. خلي بالك من الملفات والسجلات الكبيرة.' : 'المساحة كويسة.');
             document.getElementById('db-usage-tables').innerHTML = (u.top_tables || []).map(x => `<span>${x.table}: ${x.mb} م</span>`).join('');
+        }
+
+        async function loadMediaUsage(refresh) {
+            const t = document.getElementById('media-usage-text');
+            if (!t) return;
+            const res = await apiFetch('/api/admin/media-usage' + (refresh ? '?refresh=1' : ''));
+            if (!res.ok) { t.innerText = 'تعذّر القياس'; return; }
+            const u = await res.json();
+            if (u.error) { t.innerText = u.error; return; }
+            const col = u.level === 'danger' ? 'bg-rose-500' : (u.level === 'warn' ? 'bg-amber-500' : 'bg-emerald-500');
+            const bar = document.getElementById('media-usage-bar');
+            bar.className = 'h-full rounded-full transition-all ' + col;
+            bar.style.width = Math.min(u.percent, 100) + '%';
+            document.getElementById('media-usage-pct').innerText = u.percent + '%';
+            t.innerText = `تخزين ${u.storage_mb} ميجا · ${u.resources} ملف · متاح نظريًا ${u.free_gb_upper_bound} جيجا`;
+            document.getElementById('media-usage-note').innerText = u.level === 'danger'
+                ? 'الرصيد الشهري قرب يخلص! لو خلص، رفع الصور والملفات هيقف. قلّل الملفات أو رقّي الخطة.'
+                : (u.level === 'warn' ? 'الرصيد بدأ يقل. الترافيك والتحويلات بيستهلكوا من نفس الرصيد.' : 'المساحة كويسة.');
+            const parts = (u.modules || []).map(m => `<span>${m.label}: ${m.mb} م${m.count !== null && m.count !== undefined ? ' (' + m.count + ')' : ''}</span>`);
+            if (u.project_assets_mb) parts.push(`<span>ملفات المنصة نفسها (خارج Cloudinary): ${u.project_assets_mb} م</span>`);
+            document.getElementById('media-usage-modules').innerHTML = parts.join('');
         }
 
         async function loadAutoBackupsAdmin() {
