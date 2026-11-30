@@ -53,6 +53,8 @@ from email_routes import router as email_router, init_email_tables
 app.include_router(email_router)
 from activity_routes import router as activity_router, init_activity_tables
 app.include_router(activity_router)
+from session_routes import router as session_router, init_session_tables, issue_session
+app.include_router(session_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -671,6 +673,7 @@ def init_db_tables():
         # الإيميل وتأكيده ونسيت كلمة المرور
         init_email_tables(c, is_pg, id_type, ts_default)
         init_activity_tables(c, is_pg)
+        init_session_tables(c, is_pg)
 
 
         # ملاحظة: تم حذف الإدراج التلقائي لمستخدم تجريبي هنا نهائيًا لمنع رجوعه بعد الحذف
@@ -759,11 +762,11 @@ def run_daily_jobs_once():
     """الجولات اليومية (نسخ احتياطي، تذكيرات، إشعارات الغد) مرة واحدة يوميًا لكل نسخة سيرفر."""
     global _DAILY_DONE
     today = datetime.now().strftime("%Y-%m-%d")
-    if _DAILY_DONE == today:
-        return
-    _DAILY_DONE = today
-    maybe_auto_backup()
-    maybe_v5_daily()
+    if _DAILY_DONE != today:
+        _DAILY_DONE = today
+        maybe_auto_backup()
+        maybe_v5_daily()
+    # إشعار حالة الغد له ساعة إرسال خاصة (افتراضي 2:00 م القاهرة) فيُفحص كل زيارة حتى يُرسل
     maybe_v6_daily()
 
 
@@ -2373,7 +2376,7 @@ self.addEventListener('fetch', (event) => {
 # --- المصادقة والأدمن ---
 @app.post("/api/auth/admin-login")
 async def admin_login(
-    sap_id: str = Form(...), email: str = Form(...), password: str = Form(...)
+    request: Request, response: Response, sap_id: str = Form(...), email: str = Form(...), password: str = Form(...)
 ):
     sap_id_clean, email_clean, pass_clean = sap_id.strip(), email.strip().lower(), password.strip()
     conn, is_pg = get_db()
@@ -2398,6 +2401,7 @@ async def admin_login(
             conn.commit()
         conn.close()
         token = create_token({"type": "super_admin", "sap_id": super_admin[0], "permissions": ADMIN_PERMISSION_KEYS})
+        issue_session(request, response, "super_admin", super_admin[0])
         return {
             "status": "success",
             "role": "super_admin",
@@ -2437,6 +2441,7 @@ async def admin_login(
         except Exception:
             perms = []
         token = create_token({"type": "admin", "sap_id": sub_admin[0], "permissions": perms})
+        issue_session(request, response, "admin", sub_admin[0])
         return {
             "status": "success",
             "role": "admin",
@@ -2656,7 +2661,7 @@ async def update_admin_profile(
 
 
 @app.post("/api/auth/user-login")
-async def user_login(sap_id: str = Form(...), password: str = Form(...)):
+async def user_login(request: Request, response: Response, sap_id: str = Form(...), password: str = Form(...)):
     if is_maintenance_mode():
         raise HTTPException(
             status_code=503,
@@ -2694,6 +2699,7 @@ async def user_login(sap_id: str = Form(...), password: str = Form(...)):
     teams = [r[0] for r in c.fetchall()]
     conn.close()
     token = create_token({"type": "user", "sap_id": user[0]})
+    issue_session(request, response, "user", user[0])
     return {
         "status": "success",
         "sap_id": user[0],

@@ -212,3 +212,21 @@ def ensure_column(c, is_pg: bool, table: str, column: str, ddl_type: str):
         c.execute(f"PRAGMA table_info({table})")
         if column not in {r[1] for r in c.fetchall()}:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}")
+
+
+# ==================== توقيت القاهرة ====================
+from datetime import datetime as _dt, timedelta as _td, timezone as _tz, date as _date
+
+try:
+    from zoneinfo import ZoneInfo as _ZI
+    _CAIRO = _ZI("Africa/Cairo")
+except Exception:  # لو قاعدة المناطق الزمنية غير متاحة: UTC+2
+    _CAIRO = _tz(_td(hours=2))
+
+
+def cairo_now() -> _dt:
+    return _dt.now(_CAIRO)
+
+
+def cairo_today() -> _date:
+    return cairo_now().date()

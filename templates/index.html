@@ -1322,6 +1322,16 @@
                     </div>
                 </div>
 
+                <div class="border border-amber-200/70 bg-amber-50/40 rounded-2xl p-4 space-y-2.5">
+                    <h4 class="text-sm font-bold text-amber-800 flex items-center gap-1.5">⏰ موعد إشعار «حالة الغد» التلقائي</h4>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">يوصل كل موظف إشعار بحالة الغد مرة يوميًا تلقائيًا بعد الساعة المحددة (بتوقيت القاهرة). الافتراضي 2:00 ظهرًا. الإشعارات اليدوية والإشعارات اللحظية عند رفع الملفات لا تتأثر.</p>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <select id="adm-notify-hour" class="text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono"></select>
+                        <button onclick="saveNotifyHour()" class="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl transition-all">حفظ</button>
+                        <span id="adm-notify-hour-msg" class="text-xs font-semibold"></span>
+                    </div>
+                </div>
+
                 <div class="border border-slate-200/70 rounded-2xl p-4 space-y-3">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h4 class="text-sm font-bold text-slate-700 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> حالة المشتركين في يوم</h4>
@@ -2170,18 +2180,43 @@
         let teamMemberRolesCache = [];
 
         // --- طبقة اتصال موحّدة تُرفق تلقائيًا رمز الجلسة (Authorization) مع كل طلب ---
+        let _refreshing = null;
+        function refreshAccessToken() {
+            if (!_refreshing) {
+                _refreshing = (async () => {
+                    try {
+                        const r = await window.fetch('/api/auth/session', { method: 'POST', credentials: 'same-origin' });
+                        if (!r.ok) return null;
+                        const d = await r.json();
+                        authToken = d.token;
+                        localStorage.setItem('authToken', authToken);
+                        return authToken;
+                    } catch (e) { return null; }
+                    finally { setTimeout(() => { _refreshing = null; }, 500); }
+                })();
+            }
+            return _refreshing;
+        }
+
         async function apiFetch(url, options = {}) {
             const opts = { ...options };
             opts.headers = { ...(options.headers || {}) };
             if (authToken) {
                 opts.headers['Authorization'] = `Bearer ${authToken}`;
             }
-            const res = await window.fetch(url, opts);
+            let res = await window.fetch(url, opts);
             // نقاط الدخول العامة (تسجيل الدخول / طلب استعادة كلمة المرور) لا تحتاج توكن أصلاً،
             // وأي 401 منها معناه بيانات دخول خاطئة، وليس "انتهاء جلسة" - فلا نطبّق منطق انتهاء الجلسة عليها
             const isPublicAuthCall = ['/api/auth/admin-login', '/api/auth/user-login', '/api/auth/request-reset', '/api/auth/forgot-password']
-                .some(p => url.includes(p));
+                .some(p => url.includes(p)) || url.includes('/api/auth/session') || url.includes('/api/auth/logout');
             if (res.status === 401 && authToken && !isPublicAuthCall) {
+                // جرّب تجديد التوكن من الجلسة المحفوظة قبل اعتبار الجلسة منتهية
+                const fresh = await refreshAccessToken();
+                if (fresh) {
+                    opts.headers['Authorization'] = `Bearer ${fresh}`;
+                    res = await window.fetch(url, opts);
+                    if (res.status !== 401) return res;
+                }
                 // كانت هناك جلسة مسجّلة بالفعل وانتهت صلاحيتها أو أصبحت غير صالحة
                 handleSessionExpired();
             }
@@ -2626,6 +2661,7 @@
         }
 
         function handleSessionExpired() {
+            try { window.fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {}); } catch (e) {}
             authToken = null;
             localStorage.removeItem('authToken');
             currentUser = null;
@@ -3030,7 +3066,7 @@
             if (tabId === 'admin-tab-skills') loadSkills();
             if (tabId === 'admin-tab-pending') loadPendingAttempts();
             if (tabId === 'admin-tab-teams') loadTeamsRoster();
-            if (tabId === 'admin-tab-workstatus') loadWorkStatusAdmin();
+            if (tabId === 'admin-tab-workstatus') { loadWorkStatusAdmin(); loadNotifyHour(); }
             if (tabId === 'admin-tab-activity') loadActivityAdmin();
             if (tabId === 'admin-tab-suggestions') loadSuggestions();
             if (tabId === 'admin-tab-appreciation') loadAppreciationList();
@@ -3064,6 +3100,32 @@
             set('adm-ws-day-date', wsFmtDate(today));
             set('adm-ws-leaves-from', wsFmtDate(today));
             set('adm-ws-leaves-to', wsFmtDate(plus14));
+        }
+
+        async function loadNotifyHour() {
+            const sel = document.getElementById('adm-notify-hour');
+            if (!sel) return;
+            if (!sel.options.length) {
+                for (let h = 0; h < 24; h++) {
+                    const ap = h < 12 ? 'ص' : 'م';
+                    const h12 = h % 12 === 0 ? 12 : h % 12;
+                    sel.add(new Option(`${h12}:00 ${ap}`, h));
+                }
+            }
+            try {
+                const res = await apiFetch('/api/admin/tomorrow-notify-hour');
+                const d = await res.json();
+                if (res.ok) sel.value = d.hour;
+            } catch (e) {}
+        }
+        async function saveNotifyHour() {
+            const msg = document.getElementById('adm-notify-hour-msg');
+            const fd = new FormData();
+            fd.append('hour', document.getElementById('adm-notify-hour').value);
+            const res = await apiFetch('/api/admin/tomorrow-notify-hour', { method: 'POST', body: fd });
+            const d = await res.json();
+            msg.innerText = res.ok ? 'تم الحفظ ✓' : (d.detail || 'تعذر الحفظ');
+            msg.className = 'text-xs font-semibold ' + (res.ok ? 'text-emerald-600' : 'text-rose-600');
         }
 
         function loadWorkStatusAdmin() {
@@ -3208,6 +3270,7 @@
         }
 
         function logout() {
+            try { window.fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {}); } catch (e) {}
             currentUser = null;
             authToken = null;
             leaderEvalContext = null;
@@ -3226,6 +3289,50 @@
         }
 
         // --- Auth Handlers ---
+        function afterUserLogin(data) {
+            authToken = data.token;
+            localStorage.setItem('authToken', authToken);
+            setSession(data, 'user');
+            document.getElementById('dash-user-name').innerText = data.name;
+            populateDashUserAvatar(data);
+            loadUserExamsList();
+            initEvalFeatures();
+            switchUserDashTab('exams');
+            switchView('view-user-dashboard');
+        }
+
+        function afterAdminLogin(data) {
+            authToken = data.token;
+            localStorage.setItem('authToken', authToken);
+            setSession(data, data.role);
+            currentUser.permissions = data.permissions || [];
+            switchView('view-admin-dashboard');
+            applyAdminPermissionsUI();
+            if (currentUser.role === 'super_admin') {
+                loadAdminProfileData().catch(e => console.error(e));
+                loadSubAdmins().catch(e => console.error(e));
+                loadSuggestions().catch(e => console.error(e));
+            }
+            loadResetRequests().catch(e => console.error(e));
+            loadAdminGallery().catch(e => console.error(e));
+            loadAdminUsers().catch(e => console.error(e));
+            loadAdminExamList().catch(e => console.error(e));
+            loadDeptTargetCheckboxes().catch(e => console.error(e));
+            loadTeamsList().catch(e => console.error(e));
+            loadTeamTargetCheckboxes().catch(e => console.error(e));
+        }
+
+        // استرجاع الجلسة المحفوظة (كوكي httpOnly) عند فتح الموقع
+        async function restoreSavedSession() {
+            try {
+                const res = await window.fetch('/api/auth/session', { method: 'POST', credentials: 'same-origin' });
+                if (!res.ok) { return; }
+                const data = await res.json();
+                if (currentUser) return;
+                if (data.account_type === 'user') afterUserLogin(data); else afterAdminLogin(data);
+            } catch (e) { /* نفضل شاشة الدخول لو فشل الاسترجاع */ }
+        }
+
         async function handleUserLogin(e) {
             e.preventDefault();
             // مسح أي توكن قديم متبقٍ من جلسة سابقة قبل محاولة دخول جديدة، لتفادي تعارضه مع الطلب الحالي
@@ -3241,15 +3348,7 @@
                 const res = await apiFetch('/api/auth/user-login', { method: 'POST', body: fd });
                 const data = await res.json();
                 if (res.ok) {
-                    authToken = data.token;
-                    localStorage.setItem('authToken', authToken);
-                    setSession(data, 'user');
-                    document.getElementById('dash-user-name').innerText = data.name;
-                    populateDashUserAvatar(data);
-                    loadUserExamsList();
-                    initEvalFeatures();
-                    switchUserDashTab('exams');
-                    switchView('view-user-dashboard');
+                    afterUserLogin(data);
                 } else {
                     alert(data.detail);
                 }
@@ -3326,24 +3425,7 @@
                 const res = await apiFetch('/api/auth/admin-login', { method: 'POST', body: fd });
                 const data = await res.json();
                 if (res.ok) {
-                    authToken = data.token;
-                    localStorage.setItem('authToken', authToken);
-                    setSession(data, data.role);
-                    currentUser.permissions = data.permissions || [];
-                    switchView('view-admin-dashboard');
-                    applyAdminPermissionsUI();
-                    if (currentUser.role === 'super_admin') {
-                        loadAdminProfileData().catch(e => console.error(e));
-                        loadSubAdmins().catch(e => console.error(e));
-                        loadSuggestions().catch(e => console.error(e));
-                    }
-                    loadResetRequests().catch(e => console.error(e));
-                    loadAdminGallery().catch(e => console.error(e));
-                    loadAdminUsers().catch(e => console.error(e));
-                    loadAdminExamList().catch(e => console.error(e));
-                    loadDeptTargetCheckboxes().catch(e => console.error(e));
-                    loadTeamsList().catch(e => console.error(e));
-                    loadTeamTargetCheckboxes().catch(e => console.error(e));
+                    afterAdminLogin(data);
                 } else {
                     alert(data.detail || "بيانات الدخول غير صحيحة.");
                 }
@@ -4013,6 +4095,7 @@
         loadAndApplyFeatureFlags();
 
         // --- PWA: تسجيل الـ Service Worker (شرط أساسي للتثبيت التلقائي على أندرويد) ---
+        restoreSavedSession();
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js').catch(() => {});

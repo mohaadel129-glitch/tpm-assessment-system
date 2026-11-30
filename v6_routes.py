@@ -15,11 +15,11 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from openpyxl import load_workbook
 
 import shared
-from shared import create_notification, get_current_admin, get_current_user, get_db
+from shared import cairo_now, cairo_today, create_notification, get_current_admin, get_current_user, get_db, require_permission
 
 router = APIRouter()
 
@@ -366,9 +366,9 @@ def admin_list_leaves(from_date: str = "", to_date: str = "", admin: Dict = Depe
     c = conn.cursor()
     ph = _ph(is_pg)
     try:
-        today = date.today().isoformat()
+        today = cairo_today().isoformat()
         d_from = from_date or today
-        d_to = to_date or (date.today() + timedelta(days=14)).isoformat()
+        d_to = to_date or (cairo_today() + timedelta(days=14)).isoformat()
         c.execute(
             f"""SELECT id, sap_id, name, leave_type, leave_date FROM member_leaves
                 WHERE leave_date >= {ph} AND leave_date <= {ph}
@@ -435,7 +435,7 @@ def admin_day_overview(day: str = "", admin: Dict = Depends(get_current_admin)):
     c = conn.cursor()
     ph = _ph(is_pg)
     try:
-        d = day or date.today().isoformat()
+        d = day or cairo_today().isoformat()
         c.execute("SELECT sap_id, name, department FROM users ORDER BY name")
         users = c.fetchall()
         c.execute(f"SELECT sap_id, leave_type FROM member_leaves WHERE leave_date = {ph}", (d,))
@@ -553,7 +553,7 @@ def my_work_status(user: Dict = Depends(get_current_user)):
     conn, is_pg = get_db()
     c = conn.cursor()
     try:
-        today = date.today()
+        today = cairo_today()
         tomorrow = today + timedelta(days=1)
         horizon = today + timedelta(days=14)
         statuses = _member_status_map(c, is_pg, sap, today.isoformat(), horizon.isoformat())
@@ -588,14 +588,66 @@ def my_work_status(user: Dict = Depends(get_current_user)):
 
 # ==================== الإشعار اليومي بحالة الغد ====================
 
-def maybe_v6_daily():
-    """تُستدعى من serve_home مع الجولة اليومية: تُشعر كل موظف مسجل بحالة الغد
-    (شغال / إجازة مخططة / إجازة بالخصم)، مرة واحدة لكل موظف يوميًا."""
+DEFAULT_TOMORROW_HOUR = 14  # 2:00 م بتوقيت القاهرة
+_V6_DONE = {"day": ""}
+
+
+def get_tomorrow_notify_hour(c, is_pg) -> int:
     try:
+        ph = _ph(is_pg)
+        c.execute(f"SELECT v FROM app_meta WHERE k = {ph}", ("tomorrow_notify_hour",))
+        row = c.fetchone()
+        if row and str(row[0]).isdigit() and 0 <= int(row[0]) <= 23:
+            return int(row[0])
+    except Exception:
+        pass
+    return DEFAULT_TOMORROW_HOUR
+
+
+@router.get("/api/admin/tomorrow-notify-hour")
+async def get_notify_hour(admin=Depends(require_permission("users"))):
+    conn, is_pg = get_db()
+    try:
+        c = conn.cursor()
+        return {"hour": get_tomorrow_notify_hour(c, is_pg), "default": DEFAULT_TOMORROW_HOUR}
+    finally:
+        conn.close()
+
+
+@router.post("/api/admin/tomorrow-notify-hour")
+async def set_notify_hour(hour: int = Form(...), admin=Depends(require_permission("users"))):
+    if hour < 0 or hour > 23:
+        raise HTTPException(status_code=400, detail="الساعة لازم تكون من 0 إلى 23.")
+    conn, is_pg = get_db()
+    try:
+        c = conn.cursor()
+        ph = _ph(is_pg)
+        c.execute(
+            f"INSERT INTO app_meta (k, v) VALUES ({ph}, {ph}) ON CONFLICT (k) DO UPDATE SET v = {ph}",
+            ("tomorrow_notify_hour", str(hour), str(hour)),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "hour": hour}
+
+
+def maybe_v6_daily():
+    """تُستدعى من serve_home: تُشعر كل موظف بحالة الغد (شغال / إجازة)، مرة واحدة يوميًا،
+    وبعد ساعة الإرسال (الافتراضي 2:00 م بتوقيت القاهرة) وليس من منتصف الليل."""
+    try:
+        now = cairo_now()
+        today_key = now.date().isoformat()
+        if _V6_DONE["day"] == today_key:
+            return
         conn, is_pg = get_db()
         c = conn.cursor()
         ph = _ph(is_pg)
-        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        if now.hour < get_tomorrow_notify_hour(c, is_pg):
+            conn.close()
+            return
+        _V6_DONE["day"] = today_key
+        tomorrow = (now.date() + timedelta(days=1)).isoformat()
 
         c.execute("SELECT sap_id FROM users")
         saps = [str(r[0]) for r in c.fetchall()]
