@@ -7,6 +7,7 @@
 
     <!-- PWA: تثبيت المنصة كتطبيق على الشاشة الرئيسية -->
     <link rel="manifest" href="/manifest.json">
+    <script>window.__bip=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;if(window.__onBip)window.__onBip();});</script>
     <meta name="theme-color" content="#2563eb">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -4162,24 +4163,58 @@
         }
 
         // --- PWA: زر التثبيت — يلتقط اقتراح التثبيت الأصلي (أندرويد/كروم) ويعرض زرًا بيّنًا ---
-        let deferredInstallPrompt = null;
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredInstallPrompt = e;
+        let deferredInstallPrompt = window.__bip || null;
+        function _pwaStandalone() {
+            return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        }
+        function _pwaEnv() {
+            const ua = navigator.userAgent || '';
+            const ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+            const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|Twitter|TikTok|; wv\)|GSA\//i.test(ua);
+            const android = /android/i.test(ua);
+            return { ios, inApp, android };
+        }
+        function _pwaDismissed() {
+            try { const t = parseInt(localStorage.getItem('pwa_pill_dismissed') || '0', 10); return t && (Date.now() - t) < 3 * 86400000; } catch (e) { return false; }
+        }
+        function _pwaShowPill() {
+            if (_pwaStandalone() || _pwaDismissed()) return;
+            const p = document.getElementById('pwa-pill');
+            if (p) p.classList.remove('hidden');
             const btn = document.getElementById('pwa-install-btn');
-            if (btn) btn.classList.remove('hidden');
-        });
+            if (btn && deferredInstallPrompt) btn.classList.remove('hidden');
+        }
+        window.__onBip = function () { deferredInstallPrompt = window.__bip; _pwaShowPill(); };
         window.addEventListener('appinstalled', () => {
-            const btn = document.getElementById('pwa-install-btn');
-            if (btn) btn.classList.add('hidden');
+            ['pwa-install-btn', 'pwa-pill'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.add('hidden'); });
             deferredInstallPrompt = null;
         });
+        function dismissPwaPill() {
+            try { localStorage.setItem('pwa_pill_dismissed', String(Date.now())); } catch (e) {}
+            const p = document.getElementById('pwa-pill'); if (p) p.classList.add('hidden');
+        }
+        function closePwaHelp() { const m = document.getElementById('pwa-help-modal'); if (m) m.classList.add('hidden'); }
+        function showPwaHelp() {
+            const env = _pwaEnv();
+            let html;
+            if (env.ios) {
+                html = '<ol class="list-decimal pr-5 space-y-2"><li>افتح المنصة في <b>Safari</b> (مش من جوه تطبيق تاني).</li><li>اضغط زر <b>المشاركة</b> (المربع اللي فيه سهم لفوق).</li><li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>إضافة</b>.</li></ol>';
+            } else if (env.inApp) {
+                html = '<ol class="list-decimal pr-5 space-y-2"><li>إنت فاتح المنصة من جوه تطبيق (واتساب أو فيسبوك...) وده بيمنع التثبيت.</li><li>اضغط النقط الثلاث <b>⋮</b> فوق واختار <b>«فتح في المتصفح»</b> / <b>Open in Chrome</b>.</li><li>في Chrome اضغط <b>⋮</b> ثم <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</li></ol>';
+            } else {
+                html = '<ol class="list-decimal pr-5 space-y-2"><li>افتح المنصة في <b>Chrome</b> (أو Edge / Samsung Internet).</li><li>اضغط القائمة <b>⋮</b> (أو ☰) فوق.</li><li>اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</li></ol><p class="mt-3 text-[11px] text-slate-500">لو الخيار مش موجود: حدّث المتصفح، أو اقفل صفحة المنصة وافتحها تاني من الرابط.</p>';
+            }
+            document.getElementById('pwa-help-body').innerHTML = html;
+            document.getElementById('pwa-help-modal').classList.remove('hidden');
+        }
         async function installPwa() {
-            if (!deferredInstallPrompt) return;
+            if (!deferredInstallPrompt) { showPwaHelp(); return; }
             deferredInstallPrompt.prompt();
             try { await deferredInstallPrompt.userChoice; } catch (e) {}
-            deferredInstallPrompt = null;
+            deferredInstallPrompt = null; window.__bip = null;
+            ['pwa-install-btn', 'pwa-pill'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.add('hidden'); });
         }
+        setTimeout(_pwaShowPill, 2500);
         // iOS لا يدعم اقتراح التثبيت البرمجي — نعرض خطوات «إضافة إلى الشاشة الرئيسية» بدلًا منه
         (function () {
             const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
@@ -7799,5 +7834,18 @@
             `).join('');
         }
     </script>
+
+    <!-- PWA: زر تثبيت عائم + شرح التثبيت اليدوي -->
+    <div id="pwa-pill" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-5 z-[70] flex items-center gap-1 bg-slate-900 text-white rounded-full shadow-2xl pl-1 pr-4 py-1 text-xs font-bold" dir="rtl">
+        <button onclick="installPwa()" class="flex items-center gap-1.5 py-2">📲 تثبيت التطبيق</button>
+        <button onclick="dismissPwaPill()" aria-label="إخفاء" class="w-7 h-7 rounded-full hover:bg-white/10 text-slate-300">✕</button>
+    </div>
+    <div id="pwa-help-modal" class="hidden fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this)closePwaHelp()" dir="rtl">
+        <div class="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl text-sm text-slate-700 leading-relaxed">
+            <div class="flex items-center justify-between mb-3"><h3 class="font-extrabold text-slate-900">📲 تثبيت المنصة كتطبيق</h3><button onclick="closePwaHelp()" class="text-slate-400 font-bold">✕</button></div>
+            <div id="pwa-help-body"></div>
+            <button onclick="closePwaHelp()" class="mt-4 w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-xs">تمام</button>
+        </div>
+    </div>
 </body>
 </html>

@@ -2318,6 +2318,7 @@ def serve_manifest():
         "short_name": "فوم بنها TPM",
         "description": "منصة موحّدة لتنمية وتقييم مهارات فرق العمل في الصيانة الإنتاجية الشاملة",
         "start_url": "/",
+        "id": "/",
         "scope": "/",
         "display": "standalone",
         "orientation": "portrait-primary",
@@ -2326,8 +2327,8 @@ def serve_manifest():
         "dir": "rtl",
         "lang": "ar",
         "icons": [
-            {"src": "/api/public/site-image/site-icon-192", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-            {"src": "/api/public/site-image/site-icon-512", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/api/public/site-image/site-icon-192", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/api/public/site-image/site-icon-512", "sizes": "512x512", "type": "image/png", "purpose": "any"},
         ],
     }
     return Response(content=json.dumps(manifest, ensure_ascii=False), media_type="application/manifest+json")
