@@ -786,7 +786,7 @@ async def admin_monthly_report(period: str, _admin: Dict[str, object] = Depends(
 
     pc.setFont(_AR_FONT, 9)
     pc.setFillColor(rl_colors.grey)
-    pc.drawCentredString(W / 2, 1.2 * cm, _ar("صادر من منصة التدريب والتقييم الفني — مصنع فوم بنها"))
+    pc.drawCentredString(W / 2, 1.2 * cm, _ar("صادر من منصة إتقان (TPM Hub) — مصنع فوم بنها"))
     pc.save()
     buf.seek(0)
     return StreamingResponse(

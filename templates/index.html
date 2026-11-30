@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>منصة التقييم والامتحانات وإدارة الكفاءات الفنية</title>
+    <title>إتقان — TPM Hub | مصنع فوم بنها</title>
 
     <!-- PWA: تثبيت المنصة كتطبيق على الشاشة الرئيسية -->
     <link rel="manifest" href="/manifest.json">
@@ -12,7 +12,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="فوم بنها TPM">
+    <meta name="apple-mobile-web-app-title" content="إتقان">
     <link rel="apple-touch-icon" href="/api/public/site-image/site-icon-192">
 
     <script src="https://cdn.tailwindcss.com"></script>
@@ -256,7 +256,8 @@
             <div class="flex items-center gap-2.5">
                 <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 shadow-lg shadow-blue-900/40 text-base"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg></span>
                 <div class="flex flex-col leading-tight">
-                    <span class="text-base md:text-lg font-display font-extrabold tracking-tight bg-gradient-to-l from-blue-300 via-white to-cyan-300 bg-clip-text text-transparent">TPM Assessment System</span>
+                    <span class="text-base md:text-lg font-display font-extrabold tracking-tight bg-gradient-to-l from-blue-300 via-white to-cyan-300 bg-clip-text text-transparent">إتقان</span>
+                    <span class="text-[10px] font-bold text-blue-300/80 tracking-[0.25em]">TPM HUB</span>
                     <span id="session-badge" class="hidden text-[11px] w-fit mt-0.5 bg-slate-800/80 text-blue-300 px-2.5 py-0.5 rounded-full border border-slate-700/80 font-semibold"></span>
                 </div>
             </div>
@@ -379,8 +380,9 @@
                     <canvas id="hero-canvas" aria-hidden="true"></canvas>
                     <div class="relative flex flex-col justify-center h-full p-6 md:p-9">
                         <span class="inline-block text-[11px] font-bold tracking-wide bg-white/10 border border-white/15 text-blue-200 px-3 py-1.5 rounded-full mb-4 w-fit">شركة العربي المتحدة — مصنع فوم بنها</span>
-                        <h1 class="font-display text-xl md:text-2xl font-extrabold leading-tight mb-3">منصة التدريب والتقييم الفني<br><span class="hero-shimmer">لمصنع فوم بنها</span></h1>
-                        <p class="text-slate-300 text-xs md:text-sm leading-relaxed">منصة موحّدة لتنمية وتقييم مهارات فرق العمل في برنامج الصيانة الإنتاجية الشاملة والتقييم الفني في المهارات المتخصصة، من خلال دورات ومحتوى تدريبي متنوع، واختبارات فورية، وشهادات معتمدة لكل فرد.</p>
+                        <h1 class="font-display text-3xl md:text-4xl font-extrabold leading-tight mb-1">إتقان</h1>
+                        <span class="hero-shimmer font-display text-lg md:text-xl font-extrabold block mb-3">TPM Hub</span>
+                        <p class="text-slate-300 text-xs md:text-sm leading-relaxed">منصة موحّدة لتشغيل المصنع: تنمية وتقييم مهارات فرق العمل في برنامج الصيانة الإنتاجية الشاملة والمهارات المتخصصة، ومتابعة الماكينات وأجزائها وحالتها، ودروس النقطة الواحدة OPL وتحسينات كايزن والتاجات، والحضور والإعلانات — بدورات ومحتوى تدريبي متنوع، واختبارات فورية، وشهادات معتمدة لكل فرد.</p>
                         <button id="pwa-install-btn" onclick="installPwa()" class="hidden mt-4 w-fit items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg shadow-emerald-900/40 transition-all flex"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> ثبّت المنصة كتطبيق على موبايلك</button>
                         <p id="pwa-ios-hint" class="hidden mt-3 text-[11px] text-emerald-200 leading-relaxed"></p>
                     </div>
@@ -448,7 +450,7 @@
             <!-- امتيازات المنصة -->
             <div class="reveal">
                 <h2 class="text-center font-display text-2xl font-extrabold text-slate-800 mb-2">امتيازات المنصة</h2>
-                <p class="text-center text-slate-400 text-sm mb-8">كل اللي محتاجه فريقك عشان يتعلّم ويتقيّم في مكان واحد</p>
+                <p class="text-center text-slate-400 text-sm mb-8">كل اللي محتاجه المصنع في مكان واحد — تدريب وتقييم وصيانة وتنظيم</p>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d1">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg></span>
@@ -479,6 +481,36 @@
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span>
                         <h3 class="font-bold text-slate-800 mt-2 mb-1">تقييمات وتحليلات أداء</h3>
                         <p class="text-xs text-slate-500 leading-relaxed">اختبارات فورية بعد كل دورة، مع تقارير أداء تساعد الإدارة على المتابعة.</p>
+                    </div>
+                    <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d1">
+                        <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-scroll"/></svg></span>
+                        <h3 class="font-bold text-slate-800 mt-2 mb-1">دروس النقطة الواحدة (OPL)</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">الفرد يجهّز درس OPL أونلاين، يتعرض بعد الاعتماد، ويتطبع على A4 بـQR يفتحه من مكان الماكينة.</p>
+                    </div>
+                    <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d2">
+                        <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></span>
+                        <h3 class="font-bold text-slate-800 mt-2 mb-1">كايزن</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">اقتراحات التحسين المستمر قبل وبعد والفايدة، بداشبورد لكل فرد وطباعة جاهزة.</p>
+                    </div>
+                    <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d3">
+                        <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg></span>
+                        <h3 class="font-bold text-slate-800 mt-2 mb-1">التاجات وتاج ماتريكس</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">فتح التاج ومتابعته حتى القفل، مع تاج ماتريكس شامل وطباعة لكل تاج.</p>
+                    </div>
+                    <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d4">
+                        <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg></span>
+                        <h3 class="font-bold text-slate-800 mt-2 mb-1">الماكينات وأجزاؤها</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">تعريف الماكينات وأجزائها وربطها بالـOPL والكايزن والتاجات، ومتابعة حالة كل ماكينة.</p>
+                    </div>
+                    <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d5">
+                        <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+                        <h3 class="font-bold text-slate-800 mt-2 mb-1">الحضور</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">متابعة حضور الأفراد والورديات والإجازات من نفس المنصة.</p>
+                    </div>
+                    <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d6">
+                        <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg></span>
+                        <h3 class="font-bold text-slate-800 mt-2 mb-1">الإعلانات</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">إعلانات الإدارة وأخبار المصنع توصل لكل فرد في وقتها.</p>
                     </div>
                 </div>
             </div>

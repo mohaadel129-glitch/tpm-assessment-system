@@ -1150,7 +1150,7 @@ def _build_evaluation_pdf(ev: Dict[str, object], violations: List[Dict[str, obje
 
     c.setFont(_AR_FONT, 9)
     c.setFillColor(colors.grey)
-    c.drawCentredString(W / 2, 1.2 * cm, _ar("صادر من منصة التدريب والتقييم الفني — مصنع فوم بنها"))
+    c.drawCentredString(W / 2, 1.2 * cm, _ar("صادر من منصة إتقان (TPM Hub) — مصنع فوم بنها"))
     c.save()
     buf.seek(0)
     return buf.read()

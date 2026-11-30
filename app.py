@@ -1311,7 +1311,7 @@ def get_public_platform_stats():
 
 # ==================== شريط الأخبار المتحرك (الصفحة الرئيسية) ====================
 DEFAULT_ANNOUNCEMENTS = [
-    "أهلًا بكم في منصة التدريب والتقييم الفني لمصنع فوم بنها — تعلّم، اتقيّم، واطّلع على شهاداتك من مكان واحد.",
+    "أهلًا بكم في منصة إتقان (TPM Hub) لمصنع فوم بنها — تعلّم، اتقيّم، واطّلع على شهاداتك من مكان واحد.",
     "نصيحة TPM: التنظيف بالفحص هو أول خطوة في الصيانة الذاتية — نظّف معدتك واكتشف العيوب مبكرًا.",
     "وثّق أعمالك: تسجيل الملاحظات بعد كل نشاط صيانة ذاتية بيحميك وبيطوّر شغل الفريق كله.",
     "السلامة أولًا: تأكد من فصل مصادر الطاقة واتباع إجراءات LOTO قبل أي تدخل على المعدات.",
@@ -2461,9 +2461,9 @@ async def serve_home(request: Request):
 def serve_manifest():
     """ملف PWA — بيسمح بتثبيت المنصة كتطبيق على الشاشة الرئيسية للموبايل."""
     manifest = {
-        "name": "منصة التدريب والتقييم الفني - فوم بنها",
-        "short_name": "فوم بنها TPM",
-        "description": "منصة موحّدة لتنمية وتقييم مهارات فرق العمل في الصيانة الإنتاجية الشاملة",
+        "name": "إتقان — TPM Hub | مصنع فوم بنها",
+        "short_name": "إتقان",
+        "description": "منصة موحّدة لتشغيل مصنع فوم بنها: التدريب والتقييم والصيانة الإنتاجية الشاملة والماكينات والـOPL والكايزن والتاجات والحضور والإعلانات",
         "start_url": "/",
         "id": "/",
         "scope": "/",
@@ -2493,7 +2493,7 @@ self.addEventListener('push', (event) => {
     let data = {};
     try { data = event.data.json(); } catch (e) { data = { title: 'إشعار جديد', body: event.data ? event.data.text() : '' }; }
     event.waitUntil(
-        self.registration.showNotification(data.title || 'منصة فوم بنها', {
+        self.registration.showNotification(data.title || 'إتقان — مصنع فوم بنها', {
             body: data.body || '',
             icon: '/api/public/site-image/site-icon-192',
             badge: '/api/public/site-image/site-icon-192',
