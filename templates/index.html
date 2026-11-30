@@ -1073,6 +1073,20 @@
             <!-- أ. إعدادات وتعديل بيانات الأدمن -->
             <div id="admin-tab-settings" class="admin-tab-panel bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
                 <h3 class="text-lg font-bold text-slate-800 border-b pb-2"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg> تعديل بيانات حساب الأدمن المركزي</h3>
+                <div id="db-usage-card" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-sm font-bold text-slate-800">💾 مساحة قاعدة البيانات</h4>
+                        <button onclick="loadDbUsage()" class="text-[11px] font-bold text-blue-600 hover:underline">تحديث</button>
+                    </div>
+                    <div class="flex items-end justify-between">
+                        <span id="db-usage-pct" class="text-3xl font-extrabold text-slate-800">--%</span>
+                        <span id="db-usage-text" class="text-[11px] font-bold text-slate-500 text-left">جارِ القياس...</span>
+                    </div>
+                    <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden"><div id="db-usage-bar" class="h-full rounded-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                    <p id="db-usage-note" class="text-[11px] text-slate-500 leading-relaxed"></p>
+                    <div id="db-usage-tables" class="text-[10px] text-slate-400 flex flex-wrap gap-x-3 gap-y-1"></div>
+                    <p class="text-[10px] text-slate-400">تنبيه تلقائي للأدمن المركزي فقط عند 70% و90% من الحد المجاني (500 ميجا).</p>
+                </div>
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <input type="text" id="adm-set-sap" placeholder="رقم SAP" class="px-3 py-2.5 border border-slate-200 bg-slate-50/60 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-all">
                     <input type="text" id="adm-set-name" placeholder="اسم الأدمن" class="px-3 py-2.5 border border-slate-200 bg-slate-50/60 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-all">
@@ -1787,7 +1801,7 @@
                     <div class="flex justify-between items-center flex-wrap gap-2">
                         <div>
                             <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg> النسخ الاحتياطية التلقائية اليومية</h4>
-                            <p class="text-[11px] text-slate-500 mt-0.5">النظام يحفظ نسخة JSON من كل الجداول الأساسية مرة واحدة يوميًا داخل قاعدة البيانات، ويحتفظ بآخر 7 نسخ. حمّل أي نسخة واحتفظ بها على Google Drive لمزيد من الأمان.</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">النظام يحفظ نسخة JSON من كل الجداول الأساسية مرة واحدة يوميًا داخل قاعدة البيانات، ويحتفظ بآخر 3 نسخ (مضغوطة لتوفير المساحة). حمّل أي نسخة واحتفظ بها على Google Drive لمزيد من الأمان.</p>
                         </div>
                         <button onclick="loadAutoBackupsAdmin()" class="text-xs font-bold text-blue-600 hover:underline"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث</button>
                     </div>
@@ -3149,6 +3163,7 @@
             if (tabId === 'admin-tab-content') { if (!contentAdminTab) switchContentAdminTab('training'); }
             if (tabId === 'admin-tab-eval-criteria') { loadEvalCriteriaAdmin(); loadEvalOverviewAdmin(); loadViolationsOverviewAdmin(); loadPendingEvalsAdmin(); loadPeriodsAdmin(); loadDevActionsAdmin(); }
             if (tabId === 'admin-tab-backup') loadAutoBackupsAdmin();
+            if (tabId === 'admin-tab-settings' && currentUser && currentUser.role === 'super_admin') loadDbUsage();
             if (tabId === 'admin-tab-announcements') loadAnnouncements();
         }
 
@@ -3436,6 +3451,7 @@
             applyAdminPermissionsUI();
             if (currentUser.role === 'super_admin') {
                 loadAdminProfileData().catch(e => console.error(e));
+                loadDbUsage().catch(e => console.error(e));
                 loadSubAdmins().catch(e => console.error(e));
                 loadSuggestions().catch(e => console.error(e));
             }
@@ -5278,6 +5294,24 @@
                     </div>
                     <span class="text-[11px] font-bold bg-rose-100 text-rose-800 px-2.5 py-1 rounded-full shrink-0">${v.consequence}</span>
                 </div>`).join('');
+        }
+
+        async function loadDbUsage() {
+            const t = document.getElementById('db-usage-text');
+            if (!t) return;
+            const res = await apiFetch('/api/admin/db-usage');
+            if (!res.ok) { t.innerText = 'تعذّر القياس'; return; }
+            const u = await res.json();
+            const col = u.level === 'danger' ? 'bg-rose-500' : (u.level === 'warn' ? 'bg-amber-500' : 'bg-emerald-500');
+            const bar = document.getElementById('db-usage-bar');
+            bar.className = 'h-full rounded-full transition-all ' + col;
+            bar.style.width = Math.min(u.percent, 100) + '%';
+            document.getElementById('db-usage-pct').innerText = u.percent + '%';
+            t.innerText = `${u.used_mb} ميجا من ${u.limit_mb} · المتاح ${u.free_mb} ميجا`;
+            document.getElementById('db-usage-note').innerText = u.level === 'danger'
+                ? 'قربت تمتلئ! لو وصلت 500 ميجا القاعدة بتبقى للقراءة فقط. قلّل البيانات أو رقّي الخطة.'
+                : (u.level === 'warn' ? 'المساحة بدأت تقل. خلي بالك من الملفات والسجلات الكبيرة.' : 'المساحة كويسة.');
+            document.getElementById('db-usage-tables').innerHTML = (u.top_tables || []).map(x => `<span>${x.table}: ${x.mb} م</span>`).join('');
         }
 
         async function loadAutoBackupsAdmin() {

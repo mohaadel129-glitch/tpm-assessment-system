@@ -801,6 +801,7 @@ def run_daily_jobs_once():
     if _DAILY_DONE != today:
         _DAILY_DONE = today
         maybe_auto_backup()
+        check_db_size_alert()
         maybe_v5_daily()
     # إشعار حالة الغد له ساعة إرسال خاصة (افتراضي 2:00 م القاهرة) فيُفحص كل زيارة حتى يُرسل
     maybe_v6_daily()
@@ -2273,6 +2274,111 @@ AUTO_BACKUP_TABLES = [
 ]
 
 
+def _pack_backup(payload: str) -> str:
+    """يضغط النسخة (gzip + base64) عشان تاخد مساحة أقل بكتير داخل القاعدة."""
+    import gzip
+    return "gz:" + base64.b64encode(gzip.compress(payload.encode("utf-8"), 9)).decode("ascii")
+
+
+def _unpack_backup(stored: str) -> str:
+    """يفك ضغط نسخة مضغوطة، وبيرجّع النسخ القديمة (JSON عادي) زي ما هي."""
+    if isinstance(stored, str) and stored.startswith("gz:"):
+        import gzip
+        return gzip.decompress(base64.b64decode(stored[3:])).decode("utf-8")
+    return stored
+
+
+BACKUPS_TO_KEEP = 3
+DB_LIMIT_MB = float(os.getenv("DB_LIMIT_MB", "500") or 500)  # حد الخطة المجانية على Supabase
+
+
+def get_db_usage() -> Dict[str, object]:
+    """حجم القاعدة الحالي ونسبته من حد الخطة، مع أكبر الجداول (أحجام فقط، بدون أي بيانات)."""
+    conn, is_pg = get_db()
+    try:
+        c = conn.cursor()
+        top = []
+        backups_mb = 0.0
+        if is_pg:
+            c.execute("SELECT pg_database_size(current_database())")
+            used = int(c.fetchone()[0])
+            try:
+                c.execute(
+                    """SELECT c.relname, pg_total_relation_size(c.oid) FROM pg_class c
+                       JOIN pg_namespace n ON n.oid = c.relnamespace
+                       WHERE n.nspname = 'public' AND c.relkind = 'r'
+                       ORDER BY 2 DESC LIMIT 6"""
+                )
+                top = [{"table": r[0], "mb": round(int(r[1]) / 1048576, 2)} for r in c.fetchall()]
+                for t in top:
+                    if t["table"] == "auto_backups":
+                        backups_mb = t["mb"]
+            except Exception:
+                pass
+        else:
+            used = 0
+            try:
+                from shared import DB_PATH as _dbp
+                used = os.path.getsize(str(_dbp))
+            except Exception:
+                try:
+                    c.execute("PRAGMA page_count"); pc = c.fetchone()[0]
+                    c.execute("PRAGMA page_size"); ps = c.fetchone()[0]
+                    used = int(pc) * int(ps)
+                except Exception:
+                    used = 0
+    finally:
+        conn.close()
+    used_mb = used / 1048576
+    pct = round(used_mb / DB_LIMIT_MB * 100, 1) if DB_LIMIT_MB else 0.0
+    return {
+        "used_mb": round(used_mb, 1), "limit_mb": DB_LIMIT_MB, "free_mb": round(max(DB_LIMIT_MB - used_mb, 0), 1),
+        "percent": pct, "level": "danger" if pct >= 90 else ("warn" if pct >= 70 else "ok"),
+        "top_tables": top, "backups_mb": backups_mb,
+    }
+
+
+def check_db_size_alert():
+    """إشعار للأدمن مرة واحدة عند 70% ومرة عند 90% من المساحة (ويتصفّر لو النسبة نزلت)."""
+    try:
+        u = get_db_usage()
+        level = 90 if u["percent"] >= 90 else (70 if u["percent"] >= 70 else 0)
+        conn, is_pg = get_db()
+        try:
+            c = conn.cursor()
+            p = "%s" if is_pg else "?"
+            c.execute(f"SELECT v FROM app_meta WHERE k = {p}", ("db_alert_level",))
+            row = c.fetchone()
+            prev = int(row[0]) if row and str(row[0]).isdigit() else 0
+            if level != prev:
+                if row:
+                    c.execute(f"UPDATE app_meta SET v = {p} WHERE k = {p}", (str(level), "db_alert_level"))
+                else:
+                    c.execute(f"INSERT INTO app_meta (k, v) VALUES ({p}, {p})", ("db_alert_level", str(level)))
+                if level > prev:
+                    c.execute("SELECT sap_id FROM admin_settings WHERE id = 1")
+                    sa = c.fetchone()
+                    if sa:
+                        create_notification(
+                            c, is_pg, sa[0],
+                            f"تنبيه: مساحة قاعدة البيانات وصلت {u['percent']}%",
+                            f"المستهلك {u['used_mb']} ميجا من {int(u['limit_mb'])} ميجا. راجع كارت المساحة في الإعدادات.",
+                            "admin-tab-settings",
+                        )
+                conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"db size alert skipped: {e}")
+
+
+@app.get("/api/admin/db-usage")
+async def db_usage_endpoint(_admin: Dict[str, object] = Depends(get_current_super_admin)):
+    u = get_db_usage()
+    check_db_size_alert()
+    return u
+
+
 def maybe_auto_backup():
     """نسخة احتياطية تلقائية مرة واحدة في اليوم — لقطة JSON للجداول الأساسية تُحفظ داخل
     قاعدة البيانات نفسها (تنجو من إعادة تشغيل السيرفر)، مع الاحتفاظ بآخر 7 نسخ فقط."""
@@ -2296,13 +2402,13 @@ def maybe_auto_backup():
                 ]
             except Exception:
                 continue
-        payload = json.dumps({"created_at": datetime.now().isoformat(), "tables": snapshot}, ensure_ascii=False)
+        payload = _pack_backup(json.dumps({"created_at": datetime.now().isoformat(), "tables": snapshot}, ensure_ascii=False))
         q_ins = (
             "INSERT INTO auto_backups (label, size_bytes, data) VALUES (%s, %s, %s)" if is_pg
             else "INSERT INTO auto_backups (label, size_bytes, data) VALUES (?, ?, ?)"
         )
         c.execute(q_ins, (f"نسخة تلقائية {today}", len(payload.encode("utf-8")), payload))
-        c.execute("DELETE FROM auto_backups WHERE label NOT LIKE 'أرشيف%' AND id NOT IN (SELECT id FROM auto_backups WHERE label NOT LIKE 'أرشيف%' ORDER BY id DESC LIMIT 7)")
+        c.execute(f"DELETE FROM auto_backups WHERE label NOT LIKE 'أرشيف%' AND id NOT IN (SELECT id FROM auto_backups WHERE label NOT LIKE 'أرشيف%' ORDER BY id DESC LIMIT {BACKUPS_TO_KEEP})")
         conn.commit()
         conn.close()
         print(f"[BACKUP] تم إنشاء نسخة احتياطية تلقائية: {today} ({len(payload) // 1024} ك.ب)")
@@ -2334,7 +2440,7 @@ async def download_auto_backup(backup_id: int, _admin: Dict[str, object] = Depen
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="النسخة غير موجودة.")
     return Response(
-        content=row[0], media_type="application/json",
+        content=_unpack_backup(row[0]), media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="auto-backup-{backup_id}.json"'},
     )
 
