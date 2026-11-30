@@ -75,7 +75,7 @@ async def static_cache_headers(request: Request, call_next):
         elif p.startswith("/static/"):
             response.headers["Cache-Control"] = "public, max-age=86400"
         elif p.endswith("/site-designer-avatar"):
-            response.headers["Cache-Control"] = "public, max-age=60"
+            response.headers["Cache-Control"] = "no-cache"
         elif p.startswith("/api/public/logo/") or p.startswith("/api/public/site-image/") or p == "/api/public/name-font":
             response.headers["Cache-Control"] = "public, max-age=3600"
     return response
@@ -903,6 +903,7 @@ def get_public_site_image(name: str):
     if name == "site-designer-avatar":
         ov = site_avatar_override()
         if ov is not None:
+            ov.headers["Cache-Control"] = "no-cache"
             return ov
     path = _find_asset_image(name)
     if not path:
