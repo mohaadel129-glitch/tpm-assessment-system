@@ -661,6 +661,16 @@
                 </div>
             </div>
 
+            <!-- شريط الأخبار داخل صفحة المستخدم (نفس محتوى صفحة الدخول) -->
+            <div id="user-ticker-wrap" class="hidden">
+                <div class="ticker-bar" role="marquee" aria-label="آخر الأخبار">
+                    <div class="ticker-label"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg> آخر الأخبار</div>
+                    <div class="ticker-viewport">
+                        <div class="ticker-track" id="ticker-track-user"></div>
+                    </div>
+                </div>
+            </div>
+
             <!-- شريط تبويبات احترافي -->
             <div class="bg-white/95 backdrop-blur-sm p-2 rounded-2xl border border-slate-200/70 shadow-md shadow-slate-200/40 flex gap-1.5 overflow-x-auto no-scrollbar">
                 <button onclick="switchUserDashTab('exams')" data-user-tab="exams" class="user-dash-tab-btn user-dash-tab-active shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> الامتحانات</button>
@@ -2604,7 +2614,11 @@
                 const res = await fetch('/api/public/announcements');
                 const d = await res.json();
                 const items = (d.items || []).map(a => `<span class="ticker-item"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>${escHtml(a.text)}</span>`).join('');
-                if (items) track.innerHTML = items + items; // نسختين عشان الحلقة تبقى سلسة
+                if (items) {
+                    track.innerHTML = items + items; // نسختين عشان الحلقة تبقى سلسة
+                    const ut = document.getElementById('ticker-track-user');
+                    if (ut) { ut.innerHTML = items + items; document.getElementById('user-ticker-wrap').classList.remove('hidden'); }
+                }
             } catch (e) { console.warn('ticker failed', e); }
         }
         loadTicker();
