@@ -84,7 +84,8 @@ async def excel_template(team_id: int, period: str = "", user: Dict[str, object]
     ws = wb.active
     ws.title = "التقييم"
     ws.sheet_view.rightToLeft = True
-    headers = ["الرقم الساب (SAP)", "الاسم"] + [_col_title(cr) for cr in criteria] + ["ملاحظة عامة (اختياري)"]
+    headers = (["الرقم الساب (SAP)", "الاسم"] + [_col_title(cr) for cr in criteria]
+               + [f"ملاحظة: {cr['title']}" for cr in criteria] + ["ملاحظة عامة (اختياري)"])
     ws.append(headers)
     head_fill = PatternFill("solid", fgColor="1E3A8A")
     for i, _h in enumerate(headers, start=1):
@@ -93,10 +94,12 @@ async def excel_template(team_id: int, period: str = "", user: Dict[str, object]
         cell.fill = head_fill
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         ws.column_dimensions[get_column_letter(i)].width = 14 if i != 2 else 26
+        if i > 2 + len(criteria):
+            ws.column_dimensions[get_column_letter(i)].width = 24
     ws.row_dimensions[1].height = 48
     ws.column_dimensions[get_column_letter(len(headers))].width = 30
     for sap, name in members:
-        ws.append([sap, name] + [None] * len(criteria) + [None])
+        ws.append([sap, name] + [None] * (2 * len(criteria) + 1))
     for r in range(2, len(members) + 2):
         ws.cell(row=r, column=1).number_format = "@"
     ws.freeze_panes = "C2"
@@ -109,7 +112,7 @@ async def excel_template(team_id: int, period: str = "", user: Dict[str, object]
         "املأ درجة كل عضو لكل بند (من 0 إلى الحد الأقصى المكتوب في عنوان العمود). لا تغيّر عناوين الأعمدة ولا الرقم الساب.",
         "صف عضو فارغ تمامًا يُتجاهل (لا يُقيَّم). يمكنك ترك بعض البنود فارغة (تقييم جزئي) وسيُحسب الإجمالي من البنود المملوءة فقط.",
         "لا يوجد صف لك (لا يمكنك تقييم نفسك). التقييم يُرسل بحالة «بانتظار اعتماد الإدارة» مثل التسجيل اليدوي.",
-        "المخالفات تُسجَّل من الشاشة يدويًا. الملاحظة هنا عامة لكل عضو.",
+        "المخالفات تُسجَّل من الشاشة يدويًا. لكل بند عمود «ملاحظة: اسم البند» اختياري، وفي آخر الملف ملاحظة عامة اختيارية لكل عضو.",
         "البنود الفعّالة حاليًا:",
     ] + [f"- {_col_title(cr)}" for cr in criteria]
     for ln in lines:
@@ -161,6 +164,12 @@ def _parse(raw: bytes, criteria, members, leader_sap):
             errors.append(f"عمود البند «{cr['title']}» غير موجود في الملف.")
         else:
             crit_idx[cr["id"]] = idx
+    note_idx = {}
+    for cr in criteria:
+        nt = _norm("ملاحظة: " + str(cr["title"]))
+        j = find(lambda h, nt=nt: h == nt)
+        if j is not None:
+            note_idx[cr["id"]] = j
     if errors:
         errors.append("حمّل القالب الحالي من نفس الصفحة (البنود الفعّالة قد تكون اتغيّرت).")
         return [], errors, []
@@ -217,7 +226,9 @@ def _parse(raw: bytes, criteria, members, leader_sap):
                 errors.append(f"{by_sap[sap]} ({sap}) صف {n}: درجة «{cr['title']}» = {f:g} خارج المسموح (0 إلى {mx:g}).")
                 row_err = True
                 continue
-            scores.append({"criteria_id": cr["id"], "score": f})
+            cn = r[note_idx[cr["id"]]] if cr["id"] in note_idx else None
+            cn = str(cn).strip()[:500] if cn not in (None, "") else ""
+            scores.append({"criteria_id": cr["id"], "score": f, "note": cn})
             total += f
             total_max += mx
         if row_err:
@@ -314,7 +325,7 @@ async def excel_commit(
             for s in r["scores"]:
                 c.execute(
                     f"INSERT INTO evaluation_items (evaluation_id, criteria_id, score, note) VALUES ({ph},{ph},{ph},{ph})",
-                    (eval_id, s["criteria_id"], s["score"], ""),
+                    (eval_id, s["criteria_id"], s["score"], s.get("note", "")),
                 )
         c.execute(f"SELECT name FROM teams WHERE id = {ph}", (team_id,))
         t = c.fetchone()
