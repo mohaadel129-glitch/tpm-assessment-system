@@ -3127,7 +3127,7 @@
                 'إجازة رسمية': 'bg-teal-50 text-teal-700 border-teal-200',
             };
             const cls = map[status] || 'bg-slate-50 text-slate-600 border-slate-200';
-            return `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${cls}">${status}</span>`;
+            return `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full border whitespace-nowrap ${cls}">${status}</span>`;
         }
 
         function wsFmtDate(dt) {
@@ -3207,13 +3207,14 @@
 
         // --- تعديل حالة فرد من شاشة الحالة والورديات ---
         let wsEditCtx = null;
-        function openWsEdit(sap, name, day, current) {
+        function openWsEdit(sap, name, day, current, curShift) {
             wsEditCtx = { sap, day };
             document.getElementById('ws-edit-name').innerText = name + ' (' + sap + ')';
             document.getElementById('ws-edit-from').value = day;
             document.getElementById('ws-edit-to').value = '';
-            document.getElementById('ws-edit-current').innerHTML = wsStatusBadge(current);
-            document.getElementById('ws-edit-status').value = (current === 'مخططة' || current === 'بالخصم') ? 'شغال' : (current === 'شغال' ? 'مخططة' : 'شغال');
+            document.getElementById('ws-edit-current').innerHTML = wsStatusBadge(current) + (curShift ? ' <span class="text-[11px] font-bold px-2.5 py-1 rounded-full border bg-violet-50 text-violet-700 border-violet-200">وردية ' + curShift + '</span>' : '');
+            document.getElementById('ws-edit-shift').value = '';
+            document.getElementById('ws-edit-status').value = '';
             document.getElementById('ws-edit-notify').checked = true;
             document.getElementById('ws-edit-msg').innerText = '';
             wsEditHint();
@@ -3222,13 +3223,17 @@
         function closeWsEdit() { document.getElementById('ws-edit-modal').classList.add('hidden'); wsEditCtx = null; }
         function wsEditHint() {
             const v = document.getElementById('ws-edit-status').value;
+            const sv = document.getElementById('ws-edit-shift').value;
+            const sh = { '': '', 'صباحية': 'وردية صباحية: السبت إجازة رسمية لها.', 'مسائية': 'وردية مسائية: السبت يوم عمل عادي.', 'ليلية': 'وردية ليلية: السبت يوم عمل عادي.' };
+            const shiftNote = sv ? ('الوردية تسري من «من تاريخ» حتى «إلى تاريخ»، ولو تركته فاضي تفضل سارية حتى تغييرها. الفترات القديمة المتداخلة بتتقصّ ولا تتحذف. ' + sh[sv]) : '';
             const hints = {
+                '': '',
                 'شغال': 'يوم عمل. لو اليوم جمعة أو سبت (وردية أولى) بيتسجل كاستثناء «شغال». في الأيام العادية بيشيل أي إجازة مسجلة.',
                 'مخططة': 'إجازة مخططة مسبقًا. تظهر في صفحة الموظف وإشعار «حالة الغد».',
                 'بالخصم': 'إجازة بالخصم. تظهر للموظف كإجازة بالخصم. الحالة دي بيانات عرض فقط ولا تؤثر على التقييم أو الجزاءات في النظام الحالي.',
                 'تلقائي': 'يمسح التسجيل اليدوي ويرجّع القاعدة الافتراضية: شغال، والجمعة إجازة رسمية، والسبت إجازة رسمية للوردية الأولى.',
             };
-            document.getElementById('ws-edit-hint').innerText = hints[v] || '';
+            document.getElementById('ws-edit-hint').innerText = [hints[v] || '', shiftNote].filter(Boolean).join('\n');
         }
         async function saveWsEdit() {
             if (!wsEditCtx) return;
@@ -3238,6 +3243,7 @@
             fd.append('from_date', document.getElementById('ws-edit-from').value);
             fd.append('to_date', document.getElementById('ws-edit-to').value);
             fd.append('status', document.getElementById('ws-edit-status').value);
+            fd.append('shift', document.getElementById('ws-edit-shift').value);
             fd.append('notify', document.getElementById('ws-edit-notify').checked ? '1' : '0');
             msg.className = 'text-xs font-semibold text-slate-400'; msg.innerText = 'جارِ الحفظ...';
             try {
@@ -3263,7 +3269,7 @@
                     <td class="text-slate-500">${m.department || ''}</td>
                     <td>${wsStatusBadge(m.status)}</td>
                     <td class="font-bold text-slate-600">${m.shift ? 'وردية ' + m.shift : '—'}</td>
-                    <td class="text-left"><button onclick="openWsEdit('${m.sap_id}', '${(m.name || '').replace(/['"\\<>]/g, '')}', '${data.date}', '${m.status}')" title="تعديل الحالة" class="text-blue-500 hover:text-blue-700 p-1"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button></td></tr>`).join('')}</tbody></table></div>`;
+                    <td class="text-left"><button onclick="openWsEdit('${m.sap_id}', '${(m.name || '').replace(/['"\\<>]/g, '')}', '${data.date}', '${m.status}', '${(m.shift || '').replace(/['"\\<>]/g, '')}')" title="تعديل الحالة" class="text-blue-500 hover:text-blue-700 p-1"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button></td></tr>`).join('')}</tbody></table></div>`;
         }
 
         async function loadWsLeaves() {
@@ -3288,7 +3294,7 @@
             if (!data.shifts || !data.shifts.length) { cont.innerHTML = '<p class="text-xs text-slate-400">لا توجد ورديات مسجلة بعد.</p>'; return; }
             cont.innerHTML = data.shifts.map(s => `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-50">
                 <div class="text-xs"><span class="font-bold text-slate-700">${s.name || '—'}</span> <span class="text-slate-400 font-mono text-[10px]">${s.sap_id}</span> — وردية ${s.shift}</div>
-                <div class="flex items-center gap-2 shrink-0"><span class="text-xs font-mono text-slate-500">${s.from_date} ← ${s.to_date}</span>
+                <div class="flex items-center gap-2 shrink-0"><span class="text-xs font-mono text-slate-500">${s.from_date} ← ${(s.to_date || '') >= '2099' ? 'مفتوحة' : s.to_date}</span>
                     <button onclick="deleteWsRow('shifts', ${s.id})" title="حذف" class="text-rose-400 hover:text-rose-600"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></div></div>`).join('');
         }
 
@@ -7951,10 +7957,17 @@
             <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">الحالة الجديدة</label>
                 <select id="ws-edit-status" onchange="wsEditHint()" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
-                    <option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
+                    <option value="">بدون تغيير</option><option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
                 </select>
-                <p id="ws-edit-hint" class="mt-1.5 text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-2.5"></p>
             </div>
+            <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">الوردية</label>
+                <select id="ws-edit-shift" onchange="wsEditHint()" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
+                    <option value="">بدون تغيير</option><option value="صباحية">صباحية</option><option value="مسائية">مسائية</option><option value="ليلية">ليلية</option>
+                </select>
+            </div>
+            <div>
+                <p id="ws-edit-hint" class=" text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-2.5 whitespace-pre-line"></p></div>
             <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer"><input id="ws-edit-notify" type="checkbox" checked class="w-4 h-4 accent-blue-600"> إرسال إشعار للموظف بالتغيير</label>
             <p id="ws-edit-msg" class="text-xs font-semibold"></p>
             <button onclick="saveWsEdit()" class="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold py-2.5 rounded-xl shadow-md">حفظ</button>

@@ -486,7 +486,8 @@ def admin_set_status(
     sap_id: str = Form(...),
     from_date: str = Form(...),
     to_date: str = Form(""),
-    status: str = Form(...),
+    status: str = Form(""),
+    shift: str = Form(""),
     notify: str = Form("1"),
     admin: Dict = Depends(require_permission("users")),
 ):
@@ -494,8 +495,13 @@ def admin_set_status(
     تغيير الحالة يحفظ سجلًا صريحًا في member_leaves بنفس منطق رفع الإكسل (الأحدث يكسب)،
     ولا يؤثر على التقييم أو الجزاءات (لا يوجد ربط لها بالإجازات)."""
     status = (status or "").strip()
-    if status not in SET_STATUS_CHOICES:
+    shift = (shift or "").strip()
+    if status and status not in SET_STATUS_CHOICES:
         raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو تلقائي.")
+    if shift and shift not in SHIFT_TYPES:
+        raise HTTPException(status_code=400, detail="الوردية لازم تكون: صباحية أو مسائية أو ليلية.")
+    if not status and not shift:
+        raise HTTPException(status_code=400, detail="اختر حالة جديدة أو وردية جديدة.")
     try:
         d1 = date.fromisoformat((from_date or "").strip())
         d2 = date.fromisoformat((to_date or "").strip() or from_date.strip())
@@ -520,8 +526,36 @@ def admin_set_status(
         while d <= d2:
             days.append(d.isoformat())
             d += timedelta(days=1)
+        # الوردية أولًا (لأن قاعدة السبت تعتمد عليها). نقتطع/نقسّم الفترات المتداخلة بدل حذفها كاملة.
+        if shift:
+            f_iso, t_iso = days[0], ("2099-12-31" if not (to_date or "").strip() else days[-1])
+            c.execute(
+                f"SELECT id, name, shift, from_date, to_date, batch_id FROM member_shifts WHERE sap_id = {ph} AND NOT (to_date < {ph} OR from_date > {ph})",
+                (sap, f_iso, t_iso),
+            )
+            for rid, rname, rshift, rf, rt, rb in c.fetchall():
+                c.execute(f"DELETE FROM member_shifts WHERE id = {ph}", (rid,))
+                if rf < f_iso:
+                    left_to = (date.fromisoformat(f_iso) - timedelta(days=1)).isoformat()
+                    c.execute(
+                        f"INSERT INTO member_shifts (sap_id, name, shift, from_date, to_date, batch_id) VALUES ({ph},{ph},{ph},{ph},{ph},{ph})",
+                        (sap, rname, rshift, rf, left_to, rb),
+                    )
+                if rt > t_iso:
+                    right_from = (date.fromisoformat(t_iso) + timedelta(days=1)).isoformat()
+                    c.execute(
+                        f"INSERT INTO member_shifts (sap_id, name, shift, from_date, to_date, batch_id) VALUES ({ph},{ph},{ph},{ph},{ph},{ph})",
+                        (sap, rname, rshift, right_from, rt, rb),
+                    )
+            c.execute(
+                f"INSERT INTO member_shifts (sap_id, name, shift, from_date, to_date, batch_id) VALUES ({ph},{ph},{ph},{ph},{ph},{ph})",
+                (sap, name, shift, f_iso, t_iso, "manual"),
+            )
+            if notify == "1":
+                rng = f"من {f_iso}" + (f" إلى {t_iso}" if t_iso != "2099-12-31" else " حتى إشعار آخر")
+                create_notification(c, is_pg, sap, f"ورديتك {rng}: {shift}", "عدّلت الإدارة وردية عملك. التفاصيل في صفحتك الشخصية.", "profile")
         results = []
-        for iso in days:
+        for iso in (days if status else []):
             c.execute(f"DELETE FROM member_leaves WHERE sap_id = {ph} AND leave_date = {ph}", (sap, iso))
             if status == "تلقائي":
                 eff = _resolve_status(c, is_pg, sap, iso, None)
@@ -535,7 +569,7 @@ def admin_set_status(
                 eff = status
             results.append((iso, eff))
         eff_set = {e for _i, e in results}
-        if notify == "1":
+        if notify == "1" and results:
             if len(results) == 1:
                 iso, eff = results[0]
                 title = f"حالتك يوم {iso}: " + ("شغال" if eff == "شغال" else (eff if eff == OFFICIAL_OFF else f"إجازة {eff}"))
@@ -546,10 +580,10 @@ def admin_set_status(
             create_notification(c, is_pg, sap, title, body, "profile")
         c.execute(
             f"INSERT INTO status_uploads (batch_id, kind, filename, rows_count, uploaded_by) VALUES ({ph},{ph},{ph},{ph},{ph})",
-            ("manual", "manual-status", f"{sap}:{status}:{days[0]}..{days[-1]}", len(days), str(admin.get("sap_id", ""))),
+            ("manual", "manual-status", f"{sap}:{status or '-'}:{shift or '-'}:{days[0]}..{days[-1]}", len(days), str(admin.get("sap_id", ""))),
         )
         conn.commit()
-        return {"ok": True, "days": len(days), "effective": [{"date": i, "status": e} for i, e in results], "notified": notify == "1"}
+        return {"ok": True, "days": len(days), "effective": [{"date": i, "status": e} for i, e in results], "shift": shift, "notified": notify == "1"}
     finally:
         conn.close()
 
