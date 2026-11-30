@@ -55,6 +55,8 @@ from activity_routes import router as activity_router, init_activity_tables
 app.include_router(activity_router)
 from eval_excel_routes import router as eval_excel_router
 app.include_router(eval_excel_router)
+from site_avatar_routes import router as site_avatar_router, get_override as site_avatar_override
+app.include_router(site_avatar_router)
 from admin_reset_routes import router as admin_reset_router
 app.include_router(admin_reset_router)
 from session_routes import router as session_router, init_session_tables, issue_session
@@ -72,6 +74,8 @@ async def static_cache_headers(request: Request, call_next):
             response.headers["Cache-Control"] = "public, max-age=2592000, immutable"
         elif p.startswith("/static/"):
             response.headers["Cache-Control"] = "public, max-age=86400"
+        elif p.endswith("/site-designer-avatar"):
+            response.headers["Cache-Control"] = "public, max-age=60"
         elif p.startswith("/api/public/logo/") or p.startswith("/api/public/site-image/") or p == "/api/public/name-font":
             response.headers["Cache-Control"] = "public, max-age=3600"
     return response
@@ -896,6 +900,10 @@ def get_public_site_image(name: str):
     """يعرض صور الصفحة التعريفية (Hero / نبذة / معرض التدريبات) — بقائمة أسماء مغلقة فقط."""
     if name not in PUBLIC_SITE_IMAGE_NAMES:
         raise HTTPException(status_code=404, detail="Not found")
+    if name == "site-designer-avatar":
+        ov = site_avatar_override()
+        if ov is not None:
+            return ov
     path = _find_asset_image(name)
     if not path:
         raise HTTPException(status_code=404, detail="Image not found")

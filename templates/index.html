@@ -1093,6 +1093,26 @@
                     <button onclick="uploadTpmResults()" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white text-xs px-4 py-2 rounded-xl font-bold transition-all shadow-md shadow-blue-200">رفع ملف النتائج</button>
                     <p id="tpm-upload-msg" class="text-xs font-semibold"></p>
                 </div>
+
+                <div class="border-t pt-4 mt-2 space-y-3" id="avatar-admin-card">
+                    <h4 class="text-sm font-bold text-slate-800">🖼️ الصورة الشخصية في صفحة الترحيب (جنب «إعداد وتصميم»)</h4>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">اختار صورة (الأفضل مربعة ووشك في النص). اسحب الصورة داخل الدائرة لضبط مكانها وكبّر بالشريط، وبتتقص مربعة في المنتصف تلقائيًا ومن غير تشويه. لو ما رفعتش صورة تفضل الصورة الحالية.</p>
+                    <div class="flex flex-col sm:flex-row items-center gap-4">
+                        <div id="avatar-stage" class="relative w-40 h-40 rounded-full overflow-hidden border-4 border-white shadow-lg bg-slate-100 shrink-0 touch-none cursor-grab select-none">
+                            <canvas id="avatar-canvas" width="320" height="320" class="w-full h-full"></canvas>
+                            <span id="avatar-placeholder" class="absolute inset-0 flex items-center justify-center text-[11px] text-slate-400 text-center px-3">معاينة دائرية</span>
+                        </div>
+                        <div class="w-full space-y-2.5">
+                            <input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="avatarPick(this)" class="block w-full text-xs text-slate-500 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer">
+                            <label class="block text-[11px] font-bold text-slate-600">التكبير <input id="avatar-zoom" type="range" min="1" max="3" step="0.01" value="1" oninput="avatarZoomChange(this.value)" class="w-full accent-blue-600" disabled></label>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="avatar-save-btn" onclick="avatarSave()" disabled class="bg-gradient-to-r from-blue-600 to-cyan-600 disabled:opacity-40 text-white text-xs font-bold px-4 py-2.5 rounded-xl">حفظ الصورة</button>
+                                <button onclick="avatarReset()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl">الرجوع للصورة الأصلية</button>
+                            </div>
+                            <p id="avatar-msg" class="text-xs font-semibold"></p>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- ب. طلبات استعادة كلمة المرور -->
@@ -4275,6 +4295,78 @@
                 hint.innerHTML = 'على آيفون: افتح الموقع في <b>Safari</b>، اضغط زر المشاركة، ثم اختار <b>«إضافة إلى الشاشة الرئيسية»</b> — هتظهر المنصة كأيقونة تطبيق عندك.';
             }
         })();
+
+        // --- رفع صورة المصمم: معاينة دائرية + سحب وتكبير + قص مربع 512 ---
+        const AV = { img: null, zoom: 1, ox: 0, oy: 0, drag: null };
+        function avatarDraw() {
+            const cv = document.getElementById('avatar-canvas'); if (!cv) return;
+            const ctx = cv.getContext('2d'); const S = cv.width;
+            ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, S, S);
+            if (!AV.img) return;
+            const base = Math.max(S / AV.img.width, S / AV.img.height);
+            const sc = base * AV.zoom;
+            const w = AV.img.width * sc, h = AV.img.height * sc;
+            const maxX = (w - S) / 2, maxY = (h - S) / 2;
+            AV.ox = Math.max(-maxX, Math.min(maxX, AV.ox)); AV.oy = Math.max(-maxY, Math.min(maxY, AV.oy));
+            ctx.drawImage(AV.img, (S - w) / 2 + AV.ox, (S - h) / 2 + AV.oy, w, h);
+        }
+        function avatarPick(inp) {
+            const f = inp.files && inp.files[0]; const msg = document.getElementById('avatar-msg');
+            if (!f) return;
+            if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'اختار صورة JPG أو PNG أو WEBP.'; return; }
+            const img = new Image();
+            img.onload = () => {
+                AV.img = img; AV.zoom = 1; AV.ox = 0; AV.oy = 0;
+                document.getElementById('avatar-zoom').value = 1; document.getElementById('avatar-zoom').disabled = false;
+                document.getElementById('avatar-save-btn').disabled = false;
+                document.getElementById('avatar-placeholder').classList.add('hidden');
+                const ratio = Math.max(img.width, img.height) / Math.min(img.width, img.height);
+                msg.className = 'text-xs font-semibold text-slate-500';
+                msg.innerText = ratio > 1.15 ? 'الصورة مش مربعة: اسحبها لضبط الوش داخل الدائرة.' : '';
+                avatarDraw();
+            };
+            img.src = URL.createObjectURL(f);
+        }
+        function avatarZoomChange(v) { AV.zoom = parseFloat(v) || 1; avatarDraw(); }
+        (function () {
+            const st = document.getElementById('avatar-stage'); if (!st) return;
+            st.addEventListener('pointerdown', e => { if (!AV.img) return; AV.drag = { x: e.clientX, y: e.clientY, ox: AV.ox, oy: AV.oy }; st.setPointerCapture(e.pointerId); });
+            st.addEventListener('pointermove', e => {
+                if (!AV.drag) return;
+                const k = document.getElementById('avatar-canvas').width / st.clientWidth;
+                AV.ox = AV.drag.ox + (e.clientX - AV.drag.x) * k; AV.oy = AV.drag.oy + (e.clientY - AV.drag.y) * k; avatarDraw();
+            });
+            ['pointerup', 'pointercancel'].forEach(ev => st.addEventListener(ev, () => { AV.drag = null; }));
+        })();
+        async function avatarSave() {
+            if (!AV.img) return;
+            const msg = document.getElementById('avatar-msg');
+            const out = document.createElement('canvas'); out.width = out.height = 512;
+            const src = document.getElementById('avatar-canvas');
+            const S = 512, base = Math.max(S / AV.img.width, S / AV.img.height), sc = base * AV.zoom;
+            const w = AV.img.width * sc, h = AV.img.height * sc, k = S / src.width;
+            const ctx = out.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, S, S);
+            ctx.drawImage(AV.img, (S - w) / 2 + AV.ox * k, (S - h) / 2 + AV.oy * k, w, h);
+            msg.className = 'text-xs font-semibold text-slate-400'; msg.innerText = 'جارِ الرفع...';
+            out.toBlob(async (blob) => {
+                const fd = new FormData(); fd.append('file', blob, 'avatar.jpg');
+                try {
+                    const res = await apiFetch('/api/admin/site-avatar', { method: 'POST', body: fd });
+                    const d = await res.json();
+                    if (!res.ok) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = d.detail || 'فشل الرفع.'; return; }
+                    msg.className = 'text-xs font-semibold text-emerald-600'; msg.innerText = 'تم حفظ الصورة ✅ وهتظهر في صفحة الترحيب (قد تستغرق دقيقة).';
+                    document.querySelectorAll('img[src*="site-designer-avatar"]').forEach(i => { i.src = '/api/public/site-image/site-designer-avatar?v=' + Date.now(); });
+                } catch (e) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'تعذّر الاتصال.'; }
+            }, 'image/jpeg', 0.9);
+        }
+        async function avatarReset() {
+            if (!confirm('الرجوع للصورة الأصلية؟')) return;
+            const msg = document.getElementById('avatar-msg');
+            const res = await apiFetch('/api/admin/site-avatar', { method: 'DELETE' });
+            msg.className = 'text-xs font-semibold ' + (res.ok ? 'text-emerald-600' : 'text-rose-600');
+            msg.innerText = res.ok ? 'اتعادت الصورة الأصلية.' : 'فشلت العملية.';
+            if (res.ok) document.querySelectorAll('img[src*="site-designer-avatar"]').forEach(i => { i.src = '/api/public/site-image/site-designer-avatar?v=' + Date.now(); });
+        }
 
         async function uploadTpmResults() {
             const fileInput = document.getElementById('tpm-upload-file');
