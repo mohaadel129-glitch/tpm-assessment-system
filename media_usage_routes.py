@@ -20,6 +20,8 @@ MODULE_FOLDERS = [
     ("tpm_kaizen", "كايزن"),
     ("tpm_tags", "التاجات"),
     ("tpm_machines", "الماكينات"),
+    ("tpm_whywhy", "لماذا-لماذا"),
+    ("tpm_knowwhy", "اعرف لماذا"),
 ]
 CACHE_SECONDS = 600
 MAX_PAGES = 12  # حد أمان: 12 صفحة × 500 ملف لكل نوع
