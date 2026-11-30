@@ -760,6 +760,17 @@
                         <input type="month" id="team-eval-period" onchange="loadTeamEvalMembers()" class="border border-slate-200 px-3 py-2 rounded-xl text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-blue-400 transition-all cursor-pointer">
                     </div>
                 </div>
+                <!-- رفع تقييم الفريق بملف Excel (بديل للتسجيل اليدوي فرد فرد) -->
+                <div class="border border-emerald-200/70 bg-emerald-50/40 rounded-2xl p-4 space-y-2.5">
+                    <h5 class="text-sm font-bold text-emerald-800 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> رفع تقييم الفريق (Excel)</h5>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">اختار الطريقة اللي تناسبك: سجّل كل عضو يدويًا من الأسفل، أو حمّل القالب واملاه لكل الفريق وارفعه مرة واحدة. هتشوف معاينة قبل الحفظ، ولا يُحفظ شيء لو فيه أخطاء.</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="downloadTeamEvalTemplate()" class="text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2.5 rounded-xl transition-all">📥 تحميل القالب</button>
+                        <button onclick="document.getElementById('team-eval-excel-file').click()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl transition-all">📤 رفع ملف التقييم</button>
+                        <input id="team-eval-excel-file" type="file" accept=".xlsx" class="hidden" onchange="previewTeamEvalExcel(this)">
+                    </div>
+                    <div id="team-eval-excel-preview" class="hidden space-y-2.5"></div>
+                </div>
                 <div id="team-eval-members" class="space-y-2.5"></div>
                 <!-- نموذج تقييم عضو -->
                 <div id="team-eval-form-box" class="hidden border-t border-slate-100 pt-4 space-y-3"></div>
@@ -4448,6 +4459,7 @@
             const period = document.getElementById('team-eval-period').value;
             const cont = document.getElementById('team-eval-members');
             document.getElementById('team-eval-form-box').classList.add('hidden');
+            try { cancelTeamEvalExcel(); } catch (e) {}
             if (!teamId || !period) { cont.innerHTML = ''; return; }
             const team = leaderEvalContext.teams.find(t => t.id === teamId);
             if (!team) { cont.innerHTML = ''; return; }
@@ -4483,6 +4495,86 @@
             }).join('') || '<p class="text-xs text-slate-400 font-bold">لا يوجد أعضاء في هذا الفريق.</p>';
             loadTeamViolations();
             loadTeamDevActions(teamId);
+        }
+
+        // --- رفع تقييم الفريق بـ Excel ---
+        let _teamExcelFile = null;
+        function _teamEvalCtx() {
+            return { teamId: parseInt(document.getElementById('team-eval-team-select').value), period: document.getElementById('team-eval-period').value };
+        }
+        async function downloadTeamEvalTemplate() {
+            const { teamId, period } = _teamEvalCtx();
+            if (!teamId) { alert('اختار الفريق أولاً.'); return; }
+            const res = await apiFetch(`/api/user/eval/leader/team/${teamId}/excel-template?period=${encodeURIComponent(period)}`);
+            if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.detail || 'تعذّر تحميل القالب.'); return; }
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `قالب-تقييم-الفريق-${period}.xlsx`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+        function cancelTeamEvalExcel() {
+            _teamExcelFile = null;
+            document.getElementById('team-eval-excel-file').value = '';
+            const box = document.getElementById('team-eval-excel-preview');
+            box.classList.add('hidden'); box.innerHTML = '';
+        }
+        async function previewTeamEvalExcel(input) {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            const { teamId, period } = _teamEvalCtx();
+            const box = document.getElementById('team-eval-excel-preview');
+            box.classList.remove('hidden');
+            if (!teamId || !period) { box.innerHTML = '<p class="text-xs font-bold text-rose-600">اختار الفريق والفترة أولاً.</p>'; return; }
+            box.innerHTML = '<p class="text-xs font-bold text-slate-400">جارِ فحص الملف...</p>';
+            _teamExcelFile = file;
+            const fd = new FormData();
+            fd.append('period', period);
+            fd.append('file', file);
+            let d;
+            try {
+                const res = await apiFetch(`/api/user/eval/leader/team/${teamId}/excel-preview`, { method: 'POST', body: fd });
+                d = await res.json();
+                if (!res.ok) { box.innerHTML = `<p class="text-xs font-bold text-rose-600">${escHtml(d.detail || 'تعذّر فحص الملف.')}</p>`; return; }
+            } catch (e) { box.innerHTML = '<p class="text-xs font-bold text-rose-600">تعذر الاتصال بالسيرفر.</p>'; return; }
+            const errs = (d.errors || []).map(e => `<li>${escHtml(e)}</li>`).join('');
+            const warns = (d.warnings || []).map(e => `<li>${escHtml(e)}</li>`).join('');
+            const head = (d.criteria || []).map(c => `<th class="px-2 py-1.5 font-bold text-slate-600 whitespace-nowrap">${escHtml(c.title)} <span class="text-slate-400">/${c.max}</span></th>`).join('');
+            const body = (d.rows || []).map(r => `<tr class="border-t border-slate-100"><td class="px-2 py-1.5 font-bold text-slate-800 whitespace-nowrap">${escHtml(r.name)} <span class="text-[10px] text-slate-400 font-mono">${escHtml(r.sap_id)}</span></td>${(d.criteria || []).map(c => `<td class="px-2 py-1.5 text-center font-mono">${r.scores[String(c.id)] ?? '-'}</td>`).join('')}<td class="px-2 py-1.5 text-center font-extrabold text-emerald-700">${r.total_pct ?? '-'}%</td></tr>`).join('');
+            box.innerHTML = `
+                ${errs ? `<div class="bg-rose-50 border border-rose-200 rounded-xl p-3"><p class="text-xs font-extrabold text-rose-700 mb-1">⛔ في أخطاء، صلّحها وارفع الملف تاني (لم يُحفظ شيء):</p><ul class="text-[11px] text-rose-700 list-disc pr-4 space-y-0.5">${errs}</ul></div>` : ''}
+                ${warns ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3"><ul class="text-[11px] text-amber-800 list-disc pr-4 space-y-0.5">${warns}</ul></div>` : ''}
+                ${(d.rows || []).length ? `<p class="text-xs font-bold text-slate-600">معاينة (${d.count} عضو) — فترة ${escHtml(period)}:</p>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white"><table class="w-full text-[11px]"><thead class="bg-slate-50"><tr><th class="px-2 py-1.5 text-right font-bold text-slate-600">العضو</th>${head}<th class="px-2 py-1.5 font-bold text-slate-600">الإجمالي</th></tr></thead><tbody>${body}</tbody></table></div>` : ''}
+                <div class="flex flex-wrap gap-2 items-center">
+                    ${d.ok ? '<button id="team-excel-commit-btn" onclick="commitTeamEvalExcel()" class="text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-2.5 rounded-xl">✅ تأكيد وحفظ التقييم</button>' : ''}
+                    <button onclick="cancelTeamEvalExcel()" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-4 py-2.5 rounded-xl">إلغاء</button>
+                    <span id="team-excel-msg" class="text-xs font-bold"></span>
+                </div>`;
+        }
+        async function commitTeamEvalExcel() {
+            if (!_teamExcelFile) return;
+            const { teamId, period } = _teamEvalCtx();
+            const msg = document.getElementById('team-excel-msg');
+            const btn = document.getElementById('team-excel-commit-btn');
+            if (btn) btn.disabled = true;
+            msg.className = 'text-xs font-bold text-slate-400'; msg.innerText = 'جارِ الحفظ...';
+            const fd = new FormData();
+            fd.append('period', period);
+            fd.append('file', _teamExcelFile);
+            try {
+                const res = await apiFetch(`/api/user/eval/leader/team/${teamId}/excel-commit`, { method: 'POST', body: fd });
+                const d = await res.json();
+                if (res.ok) {
+                    msg.className = 'text-xs font-bold text-emerald-600'; msg.innerText = d.message;
+                    _teamExcelFile = null;
+                    setTimeout(() => { cancelTeamEvalExcel(); loadTeamEvalMembers(); }, 1500);
+                } else {
+                    if (btn) btn.disabled = false;
+                    msg.className = 'text-xs font-bold text-rose-600'; msg.innerText = d.detail || 'فشل الحفظ.';
+                }
+            } catch (e) { if (btn) btn.disabled = false; msg.className = 'text-xs font-bold text-rose-600'; msg.innerText = 'تعذر الاتصال بالسيرفر.'; }
         }
 
         function openMemberEvalForm(teamId, memberSap, memberName) {
