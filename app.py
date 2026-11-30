@@ -55,6 +55,8 @@ from activity_routes import router as activity_router, init_activity_tables
 app.include_router(activity_router)
 from eval_excel_routes import router as eval_excel_router
 app.include_router(eval_excel_router)
+from content_report_routes import router as content_report_router
+app.include_router(content_report_router)
 from site_avatar_routes import router as site_avatar_router, get_override as site_avatar_override
 app.include_router(site_avatar_router)
 from admin_reset_routes import router as admin_reset_router
@@ -549,6 +551,32 @@ def init_db_tables():
             completed_at TIMESTAMP,
             UNIQUE(sap_id, material_id)
         )""")
+
+        # ترحيل: آخر مشاهدة وعدد المشاهدات لكل فرد/مادة
+        for _col, _ddl in (("last_viewed_at", "TIMESTAMP"), ("view_count", "INTEGER DEFAULT 0")):
+            try:
+                if is_pg:
+                    c.execute(f"ALTER TABLE content_progress ADD COLUMN IF NOT EXISTS {_col} {_ddl}")
+                else:
+                    c.execute("PRAGMA table_info(content_progress)")
+                    if _col not in [r[1] for r in c.fetchall()]:
+                        c.execute(f"ALTER TABLE content_progress ADD COLUMN {_col} {_ddl}")
+            except Exception:
+                pass
+
+        # أقسام جاهزة للمحتوى التدريبي: مرة واحدة فقط (علامة في app_meta) حتى لو اتمسحت بعدين
+        try:
+            _p = "%s" if is_pg else "?"
+            c.execute(f"SELECT v FROM app_meta WHERE k = {_p}", ("content_seed_v1",))
+            if not c.fetchone():
+                c.execute("SELECT name FROM content_folders WHERE tab = 'training' AND parent_id IS NULL")
+                have = {r[0] for r in c.fetchall()}
+                for _n in ("TPM", "سلامة", "جودة", "تشغيل ماكينات", "صيانة"):
+                    if _n not in have:
+                        c.execute(f"INSERT INTO content_folders (tab, parent_id, name, description) VALUES ('training', NULL, {_p}, {_p})", (_n, ""))
+                c.execute(f"INSERT INTO app_meta (k, v) VALUES ({_p}, {_p})", ("content_seed_v1", "1"))
+        except Exception as _e:
+            print(f"content seed skipped: {_e}")
 
         # 22. قواعد خصوصية المحتوى التدريبي: تحديد فولدر أو مادة لإدارات/أفراد بعينهم
         # (لو مفيش أي صف لفولدر/مادة معينة، يبقى متاح للجميع بشكل افتراضي)
@@ -3047,11 +3075,11 @@ async def get_material_progress(
     conn, is_pg = get_db()
     c = conn.cursor()
     q = (
-        """SELECT u.sap_id, u.name, u.department, cp.completed, cp.first_viewed_at, cp.completed_at
+        """SELECT u.sap_id, u.name, u.department, cp.completed, cp.first_viewed_at, cp.completed_at, cp.last_viewed_at, cp.view_count
            FROM content_progress cp JOIN users u ON cp.sap_id = u.sap_id
            WHERE cp.material_id = %s ORDER BY cp.first_viewed_at DESC"""
         if is_pg
-        else """SELECT u.sap_id, u.name, u.department, cp.completed, cp.first_viewed_at, cp.completed_at
+        else """SELECT u.sap_id, u.name, u.department, cp.completed, cp.first_viewed_at, cp.completed_at, cp.last_viewed_at, cp.view_count
            FROM content_progress cp JOIN users u ON cp.sap_id = u.sap_id
            WHERE cp.material_id = ? ORDER BY cp.first_viewed_at DESC"""
     )
@@ -3062,6 +3090,7 @@ async def get_material_progress(
         {
             "sap_id": r[0], "name": r[1], "department": r[2], "completed": bool(r[3]),
             "first_viewed_at": str(r[4]), "completed_at": str(r[5]) if r[5] else None,
+            "last_viewed_at": str(r[6] or r[4]), "view_count": int(r[7] or 1),
         }
         for r in rows
     ]
@@ -3351,12 +3380,25 @@ async def record_material_view(
     sap_id = user.get("sap_id")
     conn, is_pg = get_db()
     c = conn.cursor()
-    q = (
-        "INSERT INTO content_progress (sap_id, material_id) VALUES (%s, %s) ON CONFLICT(sap_id, material_id) DO NOTHING"
-        if is_pg
-        else "INSERT OR IGNORE INTO content_progress (sap_id, material_id) VALUES (?, ?)"
-    )
-    c.execute(q, (sap_id, material_id))
+    if is_pg:
+        c.execute(
+            """INSERT INTO content_progress (sap_id, material_id, view_count, last_viewed_at)
+               VALUES (%s, %s, 1, CURRENT_TIMESTAMP)
+               ON CONFLICT(sap_id, material_id) DO UPDATE SET
+                 view_count = COALESCE(NULLIF(content_progress.view_count, 0), 1) + 1,
+                 last_viewed_at = CURRENT_TIMESTAMP""",
+            (sap_id, material_id),
+        )
+    else:
+        c.execute(
+            "INSERT OR IGNORE INTO content_progress (sap_id, material_id, view_count, last_viewed_at) VALUES (?, ?, 0, NULL)",
+            (sap_id, material_id),
+        )
+        c.execute(
+            """UPDATE content_progress SET view_count = COALESCE(NULLIF(view_count, 0), 0) + 1,
+               last_viewed_at = CURRENT_TIMESTAMP WHERE sap_id = ? AND material_id = ?""",
+            (sap_id, material_id),
+        )
     conn.commit()
     conn.close()
     return {"status": "success"}

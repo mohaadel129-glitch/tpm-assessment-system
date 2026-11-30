@@ -1811,8 +1811,21 @@
                 <div class="flex flex-wrap gap-2">
                     <button onclick="openCreateFolderModal()" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg> فولدر جديد</button>
                     <button onclick="openCreateMaterialModal()" class="text-xs font-bold bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-3 py-2 rounded-xl transition-all shadow-md shadow-blue-200"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> إضافة مادة (فيديو/صوت/PDF)</button>
+                    <button onclick="toggleContentReport()" id="content-report-btn" class="text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> تقرير النشاط</button>
                 </div>
 
+                <div id="content-report-panel" class="hidden space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                        <select id="cr-dept" onchange="loadContentReport()" class="text-xs border border-slate-200 rounded-xl px-2 py-2 bg-white"><option value="">كل الأقسام</option></select>
+                        <select id="cr-mat" onchange="loadContentReport()" class="text-xs border border-slate-200 rounded-xl px-2 py-2 bg-white"><option value="">كل المواد</option></select>
+                        <select id="cr-status" onchange="loadContentReport()" class="text-xs border border-slate-200 rounded-xl px-2 py-2 bg-white">
+                            <option value="all">الكل</option><option value="opened">فتحوا شيء</option><option value="none">لم يفتحوا شيئًا</option><option value="completed">أنهوا كل المواد</option>
+                        </select>
+                        <button onclick="exportContentReport()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl">تصدير Excel</button>
+                    </div>
+                    <p id="cr-summary" class="text-[11px] text-slate-500 font-bold"></p>
+                    <div id="cr-list" class="space-y-1.5"></div>
+                </div>
                 <div id="content-admin-browser" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 min-h-[100px]"></div>
             </div>
 
@@ -3863,6 +3876,7 @@
             contentAdminFolderId = null;
             document.querySelectorAll('.content-admin-subtab').forEach(b => b.classList.remove('bg-white', 'shadow', 'text-blue-700'));
             document.getElementById(`content-admin-tab-${tab}`).classList.add('bg-white', 'shadow', 'text-blue-700');
+            if (contentReportOpen) toggleContentReport();
             loadContentAdminBrowser();
         }
 
@@ -4127,6 +4141,59 @@
             loadContentAdminBrowser();
         }
 
+        let contentReportOpen = false;
+        function crQuery() {
+            const q = new URLSearchParams();
+            const d = document.getElementById('cr-dept').value, m = document.getElementById('cr-mat').value, st = document.getElementById('cr-status').value;
+            if (d) q.set('department', d);
+            if (m) q.set('material_id', m);
+            q.set('tab', contentAdminTab);
+            q.set('status', st);
+            return q.toString();
+        }
+        function toggleContentReport() {
+            contentReportOpen = !contentReportOpen;
+            document.getElementById('content-report-panel').classList.toggle('hidden', !contentReportOpen);
+            document.getElementById('content-admin-browser').classList.toggle('hidden', contentReportOpen);
+            document.getElementById('content-admin-breadcrumb').classList.toggle('hidden', contentReportOpen);
+            if (contentReportOpen) loadContentReport(true);
+        }
+        async function loadContentReport(refreshFilters) {
+            const list = document.getElementById('cr-list');
+            list.innerHTML = '<p class="text-xs text-slate-400">جارِ التحميل...</p>';
+            const res = await apiFetch('/api/admin/content/report?' + crQuery());
+            if (!res.ok) { list.innerHTML = '<p class="text-xs text-rose-500">تعذّر تحميل التقرير.</p>'; return; }
+            const d = await res.json();
+            const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            if (refreshFilters) {
+                const ds = document.getElementById('cr-dept'), ms = document.getElementById('cr-mat');
+                ds.innerHTML = '<option value="">كل الأقسام</option>' + d.departments.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+                ms.innerHTML = '<option value="">كل المواد</option>' + d.materials.map(x => `<option value="${x.id}">${esc(x.path ? x.path + ' / ' : '')}${esc(x.name)}</option>`).join('');
+            }
+            document.getElementById('cr-summary').innerText = `${d.rows.length} موظف · ${d.summary.viewed_any} فتحوا شيئًا · ${d.summary.materials} مادة`;
+            list.innerHTML = d.rows.map(r => `
+                <div class="flex items-center justify-between gap-2 bg-slate-50/80 border border-slate-200/70 rounded-xl px-3 py-2 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-700 truncate">${esc(r.name)} <span class="text-slate-400 font-mono">(${esc(r.sap_id)})</span></div>
+                        <div class="text-[10px] text-slate-400">${esc(r.department)}${r.last_viewed_at ? ' · آخر مشاهدة ' + esc(r.last_viewed_at) : ' · لم يفتح شيئًا'}</div>
+                    </div>
+                    <div class="text-left shrink-0 font-bold ${r.opened ? 'text-emerald-600' : 'text-slate-400'}">
+                        <div>${r.opened}/${r.total} فتح</div>
+                        <div class="text-[10px]">${r.completed} أنهى · ${r.views} مشاهدة</div>
+                    </div>
+                </div>`).join('') || '<p class="text-xs text-slate-400 text-center py-4">لا توجد نتائج.</p>';
+        }
+        async function exportContentReport() {
+            const res = await apiFetch('/api/admin/content/report/export?' + crQuery());
+            if (!res.ok) { alert('تعذّر تصدير الملف.'); return; }
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'content_activity.xlsx';
+            document.body.appendChild(a); a.click(); a.remove();
+            window.URL.revokeObjectURL(url);
+        }
+
         async function openMaterialProgressModal(materialId, materialName) {
             document.getElementById('material-progress-title').innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> تتبع المشاهدة: ${materialName}`;
             const cont = document.getElementById('material-progress-list');
@@ -4142,6 +4209,7 @@
                     <div>
                         <span class="font-bold text-slate-700">${p.name}</span>
                         <span class="text-slate-400 font-mono"> (${p.sap_id})</span>
+                        <div class="text-[10px] text-slate-400 mt-0.5">آخر مشاهدة: ${(p.last_viewed_at || '').slice(0,16).replace('T',' ')} · ${p.view_count || 1} مرة</div>
                     </div>
                     ${p.completed ? '<span class="text-emerald-600 font-bold"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> أنهى</span>' : '<span class="text-amber-600 font-bold"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> فتح فقط</span>'}
                 </div>
