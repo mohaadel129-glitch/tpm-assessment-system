@@ -543,6 +543,114 @@ def init_db_tables():
         except Exception:
             pass
 
+        # 20ب. أجزاء إتقان التشغيلية: الماكينات + OPL + كايزن + تاجات + لماذا-لماذا + اعرف لماذا
+        # (الإدخال الفعلي يتبنّى عليها؛ الآن تُنشأ فارغة وتظهر عدّاداتها في الصفحة التعريفية بصفر)
+        c.execute(f"""CREATE TABLE IF NOT EXISTS machines (
+            id {id_type},
+            code TEXT UNIQUE,
+            name TEXT NOT NULL,
+            area TEXT,
+            status TEXT DEFAULT 'running',
+            notes TEXT,
+            extra_json TEXT,
+            created_by TEXT,
+            created_at TIMESTAMP DEFAULT {ts_default}
+        )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS machine_parts (
+            id {id_type},
+            machine_id INTEGER REFERENCES machines(id) ON DELETE CASCADE,
+            code TEXT,
+            name TEXT NOT NULL,
+            notes TEXT,
+            extra_json TEXT,
+            created_at TIMESTAMP DEFAULT {ts_default}
+        )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS machine_status_log (
+            id {id_type},
+            machine_id INTEGER REFERENCES machines(id) ON DELETE CASCADE,
+            old_status TEXT,
+            new_status TEXT NOT NULL,
+            note TEXT,
+            changed_by TEXT,
+            changed_at TIMESTAMP DEFAULT {ts_default}
+        )""")
+        for _tbl, _cols in (
+            ("opl", "title TEXT NOT NULL, body TEXT, category TEXT"),
+            ("kaizen", "title TEXT NOT NULL, before_text TEXT, after_text TEXT, benefit TEXT"),
+            ("tags", "tag_no TEXT, title TEXT NOT NULL, description TEXT, tag_type TEXT, priority TEXT DEFAULT 'medium', location TEXT, assigned_to TEXT, closed_at TIMESTAMP"),
+        ):
+            c.execute(f"""CREATE TABLE IF NOT EXISTS {_tbl} (
+                id {id_type},
+                {_cols},
+                machine_id INTEGER REFERENCES machines(id) ON DELETE SET NULL,
+                part_id INTEGER REFERENCES machine_parts(id) ON DELETE SET NULL,
+                status TEXT DEFAULT 'pending_review',
+                review_note TEXT,
+                reviewed_by TEXT,
+                reviewed_at TIMESTAMP,
+                created_by TEXT,
+                created_at TIMESTAMP DEFAULT {ts_default},
+                extra_json TEXT
+            )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS why_why (
+            id {id_type},
+            title TEXT NOT NULL,
+            why1 TEXT, why2 TEXT, why3 TEXT, why4 TEXT, why5 TEXT,
+            root_cause TEXT, countermeasure TEXT,
+            machine_id INTEGER REFERENCES machines(id) ON DELETE SET NULL,
+            part_id INTEGER REFERENCES machine_parts(id) ON DELETE SET NULL,
+            status TEXT DEFAULT 'pending_review',
+            review_note TEXT,
+            reviewed_by TEXT,
+            reviewed_at TIMESTAMP,
+            created_by TEXT,
+            created_at TIMESTAMP DEFAULT {ts_default},
+            extra_json TEXT
+        )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS know_why (
+            id {id_type},
+            title TEXT NOT NULL,
+            purpose TEXT, consequence TEXT, how_to TEXT, frequency TEXT,
+            machine_id INTEGER REFERENCES machines(id) ON DELETE SET NULL,
+            part_id INTEGER REFERENCES machine_parts(id) ON DELETE SET NULL,
+            status TEXT DEFAULT 'pending_review',
+            review_note TEXT,
+            reviewed_by TEXT,
+            reviewed_at TIMESTAMP,
+            created_by TEXT,
+            created_at TIMESTAMP DEFAULT {ts_default},
+            extra_json TEXT
+        )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS item_links (
+            id {id_type},
+            a_type TEXT NOT NULL, a_id INTEGER NOT NULL,
+            b_type TEXT NOT NULL, b_id INTEGER NOT NULL,
+            created_by TEXT,
+            created_at TIMESTAMP DEFAULT {ts_default},
+            UNIQUE (a_type, a_id, b_type, b_id)
+        )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS item_media (
+            id {id_type},
+            item_type TEXT NOT NULL,
+            item_id INTEGER NOT NULL,
+            public_id TEXT,
+            url TEXT,
+            bytes INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT {ts_default}
+        )""")
+        for _idx, _ddl in (
+            ("idx_parts_machine", "machine_parts(machine_id)"),
+            ("idx_opl_machine", "opl(machine_id, status)"),
+            ("idx_kaizen_machine", "kaizen(machine_id, status)"),
+            ("idx_tags_machine", "tags(machine_id, status)"),
+            ("idx_whywhy_machine", "why_why(machine_id, status)"),
+            ("idx_knowwhy_machine", "know_why(machine_id, status)"),
+            ("idx_item_links_a", "item_links(a_type, a_id)"),
+            ("idx_item_links_b", "item_links(b_type, b_id)"),
+            ("idx_item_media", "item_media(item_type, item_id)"),
+        ):
+            c.execute(f"CREATE INDEX IF NOT EXISTS {_idx} ON {_ddl}")
+
         # 21. تتبع مشاهدة المواد التدريبية لكل فرد (فتح + إنهاء)
         c.execute(f"""CREATE TABLE IF NOT EXISTS content_progress (
             id {id_type},
@@ -1299,6 +1407,23 @@ def get_public_platform_stats():
         teams_count = c.fetchone()[0]
     except Exception:
         teams_count = 0
+    # عدّادات أجزاء إتقان الجديدة (صفر حتى تُبنى ويدخلها محتوى)
+    new_counts = {}
+    for _key, _sql in (
+        ("opl_count", "SELECT COUNT(*) FROM opl"),
+        ("kaizen_count", "SELECT COUNT(*) FROM kaizen"),
+        ("tags_count", "SELECT COUNT(*) FROM tags"),
+        ("tag_matrix_count", "SELECT COUNT(DISTINCT machine_id) FROM tags WHERE machine_id IS NOT NULL"),
+        ("why_why_count", "SELECT COUNT(*) FROM why_why"),
+        ("know_why_count", "SELECT COUNT(*) FROM know_why"),
+        ("machines_count", "SELECT COUNT(*) FROM machines"),
+        ("machine_parts_count", "SELECT COUNT(*) FROM machine_parts"),
+    ):
+        try:
+            c.execute(_sql)
+            new_counts[_key] = c.fetchone()[0]
+        except Exception:
+            new_counts[_key] = 0
     conn.close()
     return {
         "courses_count": courses_count,
@@ -1306,6 +1431,7 @@ def get_public_platform_stats():
         "submissions_count": submissions_count,
         "users_count": users_count,
         "teams_count": teams_count,
+        **new_counts,
     }
 
 
