@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 import shared
+import site_config
 from shared import (
     create_notification,
     get_current_user,
@@ -738,7 +739,7 @@ async def admin_monthly_report(period: str, _admin: Dict[str, object] = Depends(
     y -= 0.9 * cm
     pc.setFont(_AR_FONT, 10)
     pc.setFillColor(rl_colors.grey)
-    pc.drawCentredString(W / 2, y, _ar("برنامج الصيانة الذاتية — مصنع فوم بنها"))
+    pc.drawCentredString(W / 2, y, _ar(f"برنامج الصيانة الذاتية — {site_config.get('factory_name')}"))
     pc.setFillColor(rl_colors.black)
     y -= 1.1 * cm
 
@@ -786,7 +787,7 @@ async def admin_monthly_report(period: str, _admin: Dict[str, object] = Depends(
 
     pc.setFont(_AR_FONT, 9)
     pc.setFillColor(rl_colors.grey)
-    pc.drawCentredString(W / 2, 1.2 * cm, _ar("صادر من منصة إتقان (TPM Hub) — مصنع فوم بنها"))
+    pc.drawCentredString(W / 2, 1.2 * cm, _ar(f"صادر من منصة {site_config.platform_full()} — {site_config.get('factory_name')}"))
     pc.save()
     buf.seek(0)
     return StreamingResponse(

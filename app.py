@@ -26,7 +26,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import pandas as pd
@@ -58,6 +58,9 @@ app.include_router(eval_excel_router)
 from content_report_routes import router as content_report_router
 app.include_router(content_report_router)
 from site_avatar_routes import router as site_avatar_router, get_override as site_avatar_override
+import site_config
+from setup_wizard_routes import router as setup_wizard_router, logo_override as site_logo_override
+app.include_router(setup_wizard_router)
 app.include_router(site_avatar_router)
 from admin_reset_routes import router as admin_reset_router
 app.include_router(admin_reset_router)
@@ -129,8 +132,11 @@ def init_db_tables():
         )""")
 
         # ملاحظة: إنشاء أدمن افتراضي أول مرة فقط (لو الجدول فاضي تمامًا) — بدون قيم مكتوبة في الكود
+        # الافتراضي الآن: معالج الإعداد الأول /setup ينشئ حساب المالك بنفسه (اسمه وبريده وباسورده).
+        # لو SETUP_WIZARD=0 في البيئة نرجع للسلوك القديم (باسورد مؤقت يُطبع في اللوجز).
+        # النشر القائم لا يتأثر إطلاقًا لأن admin id=1 موجود أصلًا فلا يدخل هذا الفرع.
         c.execute("SELECT COUNT(*) FROM admin_settings WHERE id = 1")
-        if c.fetchone()[0] == 0:
+        if c.fetchone()[0] == 0 and not site_config.wizard_enabled():
             import secrets
             temp_password = secrets.token_urlsafe(9)
             q_admin = (
@@ -140,6 +146,9 @@ def init_db_tables():
             )
             c.execute(q_admin, ("ADMIN01", "مدير النظام", "admin@company.com", temp_password))
             print(f"[SETUP] تم إنشاء حساب أدمن مبدئي - الباسورد المؤقت: {temp_password}")
+
+        # 1ب. إعدادات هوية المنصة (اسم المصنع/الشركة/المنصة) — تُملأ من /setup أو متغيرات SITE_*
+        site_config.ensure_table(c, is_pg)
 
         # 2. جدول المستخدمين
         c.execute("""CREATE TABLE IF NOT EXISTS users (
@@ -1005,6 +1014,9 @@ def get_public_logo(which: int):
     من غير ما نفتح مجلد assets بالكامل للعامة (لأنه فيه صور شخصية للأفراد)."""
     if which not in (1, 2):
         raise HTTPException(status_code=404, detail="Not found")
+    override = site_logo_override(which)
+    if override is not None:
+        return override
     path = _find_asset_image(f"logo {which}", f"logo{which}", f"Logo {which}", f"Logo{which}")
     if not path:
         raise HTTPException(status_code=404, detail="Logo not found")
@@ -1436,13 +1448,16 @@ def get_public_platform_stats():
 
 
 # ==================== شريط الأخبار المتحرك (الصفحة الرئيسية) ====================
-DEFAULT_ANNOUNCEMENTS = [
-    "أهلًا بكم في منصة إتقان (TPM Hub) لمصنع فوم بنها — تعلّم، اتقيّم، واطّلع على شهاداتك من مكان واحد.",
+def default_announcements() -> List[str]:
+    """الإعلانات الافتراضية — السطر الأول يُبنى من هوية المنصة الحالية (site_config)."""
+    s = site_config.get_all()
+    return [
+    f"أهلًا بكم في منصة {site_config.platform_full()} ل{s['factory_name']} — تعلّم، اتقيّم، واطّلع على شهاداتك من مكان واحد.",
     "نصيحة TPM: التنظيف بالفحص هو أول خطوة في الصيانة الذاتية — نظّف معدتك واكتشف العيوب مبكرًا.",
     "وثّق أعمالك: تسجيل الملاحظات بعد كل نشاط صيانة ذاتية بيحميك وبيطوّر شغل الفريق كله.",
     "السلامة أولًا: تأكد من فصل مصادر الطاقة واتباع إجراءات LOTO قبل أي تدخل على المعدات.",
     "تابع لوحة الشرف: الترتيب يتحدث مع كل امتحان وتقييم — المنافسة الإيجابية بترفع مستوى الفرق كلها.",
-]
+    ]
 
 
 @app.get("/api/public/announcements")
@@ -1457,7 +1472,7 @@ def get_public_announcements():
         items = []
     conn.close()
     if not items:
-        items = [{"id": 0, "text": t} for t in DEFAULT_ANNOUNCEMENTS]
+        items = [{"id": 0, "text": t} for t in default_announcements()]
     return {"items": items}
 
 
@@ -1892,7 +1907,7 @@ def generate_certificate_pdf(
 
     # السطر الأول: يسر شركة العربي المتحدة...
     draw_rtl_segments(
-        [("يسر شركة العربي المتحدة للاستثمار الصناعي والتجاري - مصنع فوم بنها", 14.5, SLATE, False, "Amiri")],
+        [(f"يسر {site_config.get('company_name')} - {site_config.get('factory_name')}", 14.5, SLATE, False, "Amiri")],
         y, text_max_width,
     )
     y -= 0.78 * cm
@@ -2106,7 +2121,7 @@ def generate_appreciation_certificate_pdf(
     y -= 1.1 * cm
 
     for line in _wrap_arabic_lines(
-        "تتقدم شركة العربي المتحدة للاستثمار الصناعي والتجاري - مصنع فوم بنها بخالص الشكر والتقدير إلى الزميل الفاضل /",
+        f"تتقدم {site_config.get('company_name')} - {site_config.get('factory_name')} بخالص الشكر والتقدير إلى الزميل الفاضل /",
         "Amiri", 14.5, text_max_width,
     ):
         draw_center(line, 14.5, y, SLATE)
@@ -2580,16 +2595,22 @@ async def serve_home(request: Request):
         run_daily_jobs_once()
     except Exception:
         pass
-    return templates.TemplateResponse(request, "index.html", {})
+    try:
+        if site_config.wizard_enabled() and site_config.setup_pending():
+            return RedirectResponse("/setup", status_code=302)
+    except Exception:
+        pass
+    return templates.TemplateResponse(request, "index.html", {"site": site_config.get_all()})
 
 
 @app.get("/manifest.json")
 def serve_manifest():
     """ملف PWA — بيسمح بتثبيت المنصة كتطبيق على الشاشة الرئيسية للموبايل."""
+    s = site_config.get_all()
     manifest = {
-        "name": "إتقان — TPM Hub | مصنع فوم بنها",
-        "short_name": "إتقان",
-        "description": "منصة موحّدة لتشغيل مصنع فوم بنها: التدريب والتقييم والصيانة الإنتاجية الشاملة والماكينات والـOPL والكايزن والتاجات والحضور والإعلانات",
+        "name": f"{site_config.platform_full(ar_paren=False)} | {s['factory_name']}",
+        "short_name": s["platform_name"],
+        "description": f"منصة موحّدة لتشغيل {s['factory_name']}: التدريب والتقييم والصيانة الإنتاجية الشاملة والماكينات والـOPL والكايزن والتاجات والحضور والإعلانات",
         "start_url": "/",
         "id": "/",
         "scope": "/",
@@ -2619,7 +2640,7 @@ self.addEventListener('push', (event) => {
     let data = {};
     try { data = event.data.json(); } catch (e) { data = { title: 'إشعار جديد', body: event.data ? event.data.text() : '' }; }
     event.waitUntil(
-        self.registration.showNotification(data.title || 'إتقان — مصنع فوم بنها', {
+        self.registration.showNotification(data.title || '__PUSH_DEFAULT_TITLE__', {
             body: data.body || '',
             icon: '/api/public/site-image/site-icon-192',
             badge: '/api/public/site-image/site-icon-192',
@@ -2646,6 +2667,8 @@ self.addEventListener('fetch', (event) => {
     );
 });
 """
+    s = site_config.get_all()
+    sw_code = sw_code.replace("__PUSH_DEFAULT_TITLE__", f"{s['platform_name']} — {s['factory_name']}")
     return Response(content=sw_code, media_type="application/javascript")
 
 

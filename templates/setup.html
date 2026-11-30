@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الإعداد الأول — {{ site.platform_name }}</title>
+    <style>
+        @font-face { font-family: 'Plex'; src: url('/static/fonts/plex-400-arabic.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+        @font-face { font-family: 'Plex'; src: url('/static/fonts/plex-700-arabic.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Plex', 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(160deg, #1e3a8a 0%, #2563eb 55%, #3b82f6 100%);
+            display: flex; align-items: center; justify-content: center;
+            padding: 24px 16px; color: #0f172a;
+        }
+        .card {
+            background: #fff; border-radius: 24px; width: 100%; max-width: 520px;
+            padding: 32px 28px; box-shadow: 0 24px 60px rgba(15, 23, 42, .35);
+        }
+        .badge {
+            display: inline-block; background: #eff6ff; color: #1d4ed8;
+            border: 1px solid #bfdbfe; border-radius: 999px;
+            font-size: 12px; font-weight: 700; padding: 6px 14px; margin-bottom: 14px;
+        }
+        h1 { font-size: 24px; font-weight: 700; color: #1e3a8a; margin-bottom: 6px; }
+        .sub { font-size: 13.5px; color: #64748b; line-height: 1.9; margin-bottom: 22px; }
+        fieldset { border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+        legend { font-size: 13px; font-weight: 700; color: #1d4ed8; padding: 0 8px; }
+        label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin: 12px 0 6px; }
+        label .opt { font-weight: 400; color: #94a3b8; }
+        input[type=text], input[type=email], input[type=password] {
+            width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
+            padding: 11px 14px; font-size: 14px; font-family: inherit; color: inherit;
+            background: #f8fafc; transition: border-color .15s, background .15s;
+        }
+        input:focus { outline: none; border-color: #2563eb; background: #fff; }
+        input[type=file] { width: 100%; font-size: 12.5px; color: #475569; }
+        .logo-preview {
+            display: none; margin-top: 10px; height: 64px; width: 64px; object-fit: contain;
+            border: 1px solid #e2e8f0; border-radius: 12px; padding: 6px; background: #fff;
+        }
+        .btn {
+            width: 100%; border: 0; border-radius: 14px; padding: 14px;
+            font-family: inherit; font-size: 15.5px; font-weight: 700; color: #fff;
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+            cursor: pointer; transition: transform .12s, box-shadow .12s;
+            box-shadow: 0 10px 24px rgba(37, 99, 235, .35);
+        }
+        .btn:hover { transform: translateY(-1px); }
+        .btn:disabled { opacity: .6; cursor: wait; transform: none; }
+        .err {
+            display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+            border-radius: 12px; font-size: 13px; font-weight: 700; padding: 10px 14px; margin-bottom: 14px;
+        }
+        .done { text-align: center; display: none; }
+        .done .tick {
+            width: 72px; height: 72px; border-radius: 50%; background: #dcfce7; color: #16a34a;
+            font-size: 34px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;
+        }
+        .done h2 { font-size: 20px; color: #166534; margin-bottom: 8px; }
+        .done p { font-size: 13.5px; color: #64748b; line-height: 1.9; margin-bottom: 18px; }
+        .done a {
+            display: inline-block; text-decoration: none; border-radius: 14px; padding: 13px 34px;
+            font-size: 15px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #1d4ed8, #2563eb);
+        }
+        .credit { text-align: center; font-size: 11.5px; color: #94a3b8; margin-top: 18px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div id="form-wrap">
+            <span class="badge">🚀 الإعداد الأول للمنصة</span>
+            <h1>أهلًا بك في <span style="white-space:nowrap">{{ site.platform_name }}{% if site.platform_suffix %} — {{ site.platform_suffix }}{% endif %}</span></h1>
+            <p class="sub">خطوة واحدة وتكون المنصة جاهزة: أنشئ حساب المالك (المدير المركزي) واضبط اسم المنشأة. هذه الصفحة تظهر مرة واحدة فقط ثم تختفي تلقائيًا.</p>
+            <div class="err" id="err"></div>
+            <form id="setup-form" novalidate>
+                <fieldset>
+                    <legend>حساب المالك</legend>
+                    <label for="owner_name">الاسم الكامل</label>
+                    <input type="text" id="owner_name" name="owner_name" required placeholder="مثال: م. أحمد سالم">
+                    <label for="owner_email">البريد الإلكتروني</label>
+                    <input type="email" id="owner_email" name="owner_email" required placeholder="owner@company.com" style="direction:ltr;text-align:right">
+                    <label for="password">كلمة المرور <span class="opt">(8 أحرف على الأقل)</span></label>
+                    <input type="password" id="password" name="password" required minlength="8">
+                    <label for="password2">تأكيد كلمة المرور</label>
+                    <input type="password" id="password2" name="password2" required minlength="8">
+                </fieldset>
+                <fieldset>
+                    <legend>هوية المنشأة</legend>
+                    <label for="factory_name">اسم المصنع / المنشأة</label>
+                    <input type="text" id="factory_name" name="factory_name" required placeholder="مثال: مصنع النور للبلاستيك">
+                    <label for="company_name">اسم الشركة الأم <span class="opt">(اختياري)</span></label>
+                    <input type="text" id="company_name" name="company_name" placeholder="مثال: شركة النور القابضة للصناعات">
+                    <label for="logo">لوجو المنشأة <span class="opt">(اختياري — JPG/PNG/WEBP حتى 3 ميجا)</span></label>
+                    <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp">
+                    <img class="logo-preview" id="logo-preview" alt="معاينة اللوجو">
+                </fieldset>
+                <button type="submit" class="btn" id="submit-btn">إنشاء الحساب وتشغيل المنصة</button>
+            </form>
+        </div>
+        <div class="done" id="done">
+            <div class="tick">✓</div>
+            <h2>تم إعداد المنصة بنجاح</h2>
+            <p>أُنشئ حساب المالك وحُفظت هوية المنشأة.<br>يمكنك الآن تسجيل الدخول بحسابك الجديد.</p>
+            <a href="/">الدخول إلى المنصة</a>
+        </div>
+        <p class="credit">إعداد وتصميم: م. محمد عادل</p>
+    </div>
+    <script>
+        const logoInput = document.getElementById('logo');
+        const preview = document.getElementById('logo-preview');
+        logoInput.addEventListener('change', () => {
+            const f = logoInput.files[0];
+            if (f) { preview.src = URL.createObjectURL(f); preview.style.display = 'block'; }
+            else { preview.style.display = 'none'; }
+        });
+        document.getElementById('setup-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const err = document.getElementById('err');
+            err.style.display = 'none';
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true; btn.textContent = 'جارٍ الإعداد...';
+            try {
+                const res = await fetch('/api/setup', { method: 'POST', body: new FormData(e.target) });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.detail || 'حدث خطأ غير متوقع.');
+                document.getElementById('form-wrap').style.display = 'none';
+                document.getElementById('done').style.display = 'block';
+            } catch (ex) {
+                err.textContent = ex.message;
+                err.style.display = 'block';
+                btn.disabled = false; btn.textContent = 'إنشاء الحساب وتشغيل المنصة';
+            }
+        });
+    </script>
+</body>
+</html>

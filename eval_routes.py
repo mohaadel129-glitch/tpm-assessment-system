@@ -16,6 +16,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+import site_config
 from shared import (
     BASE_DIR,
     create_notification,
@@ -1150,7 +1151,7 @@ def _build_evaluation_pdf(ev: Dict[str, object], violations: List[Dict[str, obje
 
     c.setFont(_AR_FONT, 9)
     c.setFillColor(colors.grey)
-    c.drawCentredString(W / 2, 1.2 * cm, _ar("صادر من منصة إتقان (TPM Hub) — مصنع فوم بنها"))
+    c.drawCentredString(W / 2, 1.2 * cm, _ar(f"صادر من منصة {site_config.platform_full()} — {site_config.get('factory_name')}"))
     c.save()
     buf.seek(0)
     return buf.read()
