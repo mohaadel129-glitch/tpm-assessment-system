@@ -582,6 +582,10 @@
                             <input type="password" id="user-login-pass" required class="w-full pr-11 pl-4 py-3.5 border border-slate-200 bg-slate-50/60 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-400 focus:bg-white transition-all" placeholder="••••••">
                         </div>
                     </div>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
+                        <input type="checkbox" id="user-login-remember" class="w-4 h-4 rounded border-slate-300 accent-blue-600">
+                        <span>تذكرني على هذا الجهاز (60 يوم)</span>
+                    </label>
                     <button type="submit" class="w-full bg-gradient-to-r from-blue-600 via-cyan-600 to-blue-600 bg-[length:200%_auto] hover:bg-right text-white font-bold py-3.5 rounded-2xl transition-all duration-500 shadow-lg shadow-blue-300/50 hover:shadow-xl hover:-translate-y-0.5">تسجيل الدخول</button>
                 </form>
                 <div class="mt-4 text-center">
@@ -635,6 +639,10 @@
                             <input type="password" id="admin-login-pass" required class="w-full pr-11 pl-4 py-3.5 border border-slate-200 bg-slate-50/60 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-400 focus:bg-white transition-all" placeholder="Admin@2026">
                         </div>
                     </div>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
+                        <input type="checkbox" id="admin-login-remember" class="w-4 h-4 rounded border-slate-300 accent-blue-600">
+                        <span>تذكرني على هذا الجهاز (60 يوم)</span>
+                    </label>
                     <button type="submit" class="w-full bg-gradient-to-r from-slate-800 via-slate-900 to-black bg-[length:200%_auto] hover:bg-right text-white font-bold py-3.5 rounded-2xl transition-all duration-500 shadow-lg shadow-slate-400/40 hover:shadow-xl hover:-translate-y-0.5">دخول الإدارة</button>
                 </form>
             </div>
@@ -3343,6 +3351,7 @@
             const fd = new FormData();
             fd.append('sap_id', sap);
             fd.append('password', pass);
+            fd.append('remember', document.getElementById('user-login-remember').checked ? '1' : '');
 
             try {
                 const res = await apiFetch('/api/auth/user-login', { method: 'POST', body: fd });
@@ -3421,6 +3430,7 @@
                 fd.append('sap_id', document.getElementById('admin-login-sap').value);
                 fd.append('email', document.getElementById('admin-login-email').value);
                 fd.append('password', document.getElementById('admin-login-pass').value);
+                fd.append('remember', document.getElementById('admin-login-remember').checked ? '1' : '');
 
                 const res = await apiFetch('/api/auth/admin-login', { method: 'POST', body: fd });
                 const data = await res.json();

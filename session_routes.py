@@ -13,12 +13,13 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from shared import create_token, get_db
+from shared import create_token, ensure_column, get_db
 
 router = APIRouter()
 
 COOKIE_NAME = "tpm_rt"
 SESSION_DAYS = 60
+SHORT_HOURS = 12
 COOKIE_PATH = "/api/auth"
 
 
@@ -51,6 +52,7 @@ def init_session_tables(c, is_pg: bool):
             user_agent TEXT
         )"""
     )
+    ensure_column(c, is_pg, "auth_sessions", "remember", "INTEGER DEFAULT 1")
 
 
 def _password_row(c, is_pg, account_type, sap_id):
@@ -69,14 +71,15 @@ def _secure(request: Request) -> bool:
     return proto == "https"
 
 
-def _set_cookie(response: Response, request: Request, raw: str):
+def _set_cookie(response: Response, request: Request, raw: str, remember: bool = True):
+    # تذكرني: كوكي 60 يوم. بدونها: كوكي جلسة يُمسح بقفل المتصفح (والسيرفر يحدّها بـ 12 ساعة من آخر استخدام)
     response.set_cookie(
-        COOKIE_NAME, raw, max_age=SESSION_DAYS * 86400, path=COOKIE_PATH,
+        COOKIE_NAME, raw, max_age=(SESSION_DAYS * 86400) if remember else None, path=COOKIE_PATH,
         httponly=True, secure=_secure(request), samesite="lax",
     )
 
 
-def issue_session(request: Request, response: Response, account_type: str, sap_id: str):
+def issue_session(request: Request, response: Response, account_type: str, sap_id: str, remember: bool = False):
     """يُستدعى بعد تسجيل دخول ناجح. لا يرفع استثناء أبدًا حتى لا يعطل الدخول."""
     try:
         conn, is_pg = get_db()
@@ -87,19 +90,20 @@ def issue_session(request: Request, response: Response, account_type: str, sap_i
             if not row:
                 return
             raw = secrets.token_urlsafe(32)
-            exp = (datetime.utcnow() + timedelta(days=SESSION_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
+            life = timedelta(days=SESSION_DAYS) if remember else timedelta(hours=SHORT_HOURS)
+            exp = (datetime.utcnow() + life).strftime("%Y-%m-%d %H:%M:%S")
             c.execute(
-                f"INSERT INTO auth_sessions (token_hash, account_type, sap_id, pw_fp, created_at, last_used_at, expires_at, user_agent) "
-                f"VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph})",
+                f"INSERT INTO auth_sessions (token_hash, account_type, sap_id, pw_fp, created_at, last_used_at, expires_at, user_agent, remember) "
+                f"VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph})",
                 (_hash(raw), account_type, str(sap_id), _fp(row[0]), _now(), _now(), exp,
-                 (request.headers.get("user-agent") or "")[:200]),
+                 (request.headers.get("user-agent") or "")[:200], 1 if remember else 0),
             )
             # تنظيف الجلسات المنتهية
             c.execute(f"DELETE FROM auth_sessions WHERE expires_at < {ph}", (_now(),))
             conn.commit()
         finally:
             conn.close()
-        _set_cookie(response, request, raw)
+        _set_cookie(response, request, raw, remember)
     except Exception as e:
         print(f"issue_session error: {e}")
 
@@ -119,7 +123,7 @@ async def restore_session(request: Request, response: Response):
         c = conn.cursor()
         ph = _ph(is_pg)
         c.execute(
-            f"SELECT account_type, sap_id, pw_fp, expires_at, last_used_at FROM auth_sessions WHERE token_hash = {ph}",
+            f"SELECT account_type, sap_id, pw_fp, expires_at, last_used_at, remember FROM auth_sessions WHERE token_hash = {ph}",
             (th,),
         )
         s = c.fetchone()
@@ -165,15 +169,18 @@ async def restore_session(request: Request, response: Response):
             body = {"status": "success", "sap_id": r[0], "name": r[1], "role": r[2], "department": r[3],
                     "teams": teams, "token": create_token({"type": "user", "sap_id": r[0]})}
 
-        # تجديد انزلاقي (مرة في اليوم على الأكثر)
-        if not s[4] or s[4] < (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"):
-            exp = (datetime.utcnow() + timedelta(days=SESSION_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
+        # تجديد انزلاقي: تذكرني = مرة في اليوم على الأكثر لمدة 60 يوم، بدونها = كل 5 دقائق لمدة 12 ساعة
+        remember = s[5] is None or int(s[5]) == 1
+        gap = timedelta(days=1) if remember else timedelta(minutes=5)
+        life = timedelta(days=SESSION_DAYS) if remember else timedelta(hours=SHORT_HOURS)
+        if not s[4] or s[4] < (datetime.utcnow() - gap).strftime("%Y-%m-%d %H:%M:%S"):
+            exp = (datetime.utcnow() + life).strftime("%Y-%m-%d %H:%M:%S")
             c.execute(
                 f"UPDATE auth_sessions SET last_used_at = {ph}, expires_at = {ph} WHERE token_hash = {ph}",
                 (_now(), exp, th),
             )
             conn.commit()
-            _set_cookie(response, request, raw)
+            _set_cookie(response, request, raw, remember)
         body["account_type"] = atype
         return body
     finally:

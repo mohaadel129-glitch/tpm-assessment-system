@@ -2376,7 +2376,7 @@ self.addEventListener('fetch', (event) => {
 # --- المصادقة والأدمن ---
 @app.post("/api/auth/admin-login")
 async def admin_login(
-    request: Request, response: Response, sap_id: str = Form(...), email: str = Form(...), password: str = Form(...)
+    request: Request, response: Response, sap_id: str = Form(...), email: str = Form(...), password: str = Form(...), remember: str = Form("")
 ):
     sap_id_clean, email_clean, pass_clean = sap_id.strip(), email.strip().lower(), password.strip()
     conn, is_pg = get_db()
@@ -2401,7 +2401,7 @@ async def admin_login(
             conn.commit()
         conn.close()
         token = create_token({"type": "super_admin", "sap_id": super_admin[0], "permissions": ADMIN_PERMISSION_KEYS})
-        issue_session(request, response, "super_admin", super_admin[0])
+        issue_session(request, response, "super_admin", super_admin[0], remember == "1")
         return {
             "status": "success",
             "role": "super_admin",
@@ -2441,7 +2441,7 @@ async def admin_login(
         except Exception:
             perms = []
         token = create_token({"type": "admin", "sap_id": sub_admin[0], "permissions": perms})
-        issue_session(request, response, "admin", sub_admin[0])
+        issue_session(request, response, "admin", sub_admin[0], remember == "1")
         return {
             "status": "success",
             "role": "admin",
@@ -2661,7 +2661,7 @@ async def update_admin_profile(
 
 
 @app.post("/api/auth/user-login")
-async def user_login(request: Request, response: Response, sap_id: str = Form(...), password: str = Form(...)):
+async def user_login(request: Request, response: Response, sap_id: str = Form(...), password: str = Form(...), remember: str = Form("")):
     if is_maintenance_mode():
         raise HTTPException(
             status_code=503,
@@ -2699,7 +2699,7 @@ async def user_login(request: Request, response: Response, sap_id: str = Form(..
     teams = [r[0] for r in c.fetchall()]
     conn.close()
     token = create_token({"type": "user", "sap_id": user[0]})
-    issue_session(request, response, "user", user[0])
+    issue_session(request, response, "user", user[0], remember == "1")
     return {
         "status": "success",
         "sap_id": user[0],
