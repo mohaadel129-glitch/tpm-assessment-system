@@ -647,6 +647,17 @@
                     </label>
                     <button type="submit" class="w-full bg-gradient-to-r from-slate-800 via-slate-900 to-black bg-[length:200%_auto] hover:bg-right text-white font-bold py-3.5 rounded-2xl transition-all duration-500 shadow-lg shadow-slate-400/40 hover:shadow-xl hover:-translate-y-0.5">دخول الإدارة</button>
                 </form>
+                <div class="mt-4 text-center">
+                    <button type="button" onclick="document.getElementById('admin-forgot-box').classList.toggle('hidden')" class="text-xs text-blue-600 hover:underline font-bold">نسيت كلمة المرور؟ (استعادة بالإيميل المسجّل)</button>
+                </div>
+                <div id="admin-forgot-box" class="hidden mt-3 p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
+                    <p class="text-[11px] text-slate-500 leading-relaxed">اكتب رقم الساب والإيميل المسجّل لحساب الإدارة، وهنبعت رابط لاختيار كلمة مرور جديدة (صالح ساعة ويُستخدم مرة واحدة).</p>
+                    <input id="admin-forgot-sap" type="text" placeholder="رقم الساب" class="w-full px-4 py-3 border border-slate-200 bg-white rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    <input id="admin-forgot-email" type="email" placeholder="الإيميل المسجّل" class="w-full px-4 py-3 border border-slate-200 bg-white rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    <button type="button" onclick="adminForgotPassword()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl text-sm">إرسال رابط الاستعادة</button>
+                    <p id="admin-forgot-msg" class="text-xs font-semibold leading-relaxed"></p>
+                </div>
+
             </div>
             <p class="text-center text-[11px] text-slate-400 font-semibold mt-5">تصميم وإعداد: م. محمد عادل</p>
         </div>
@@ -1676,7 +1687,7 @@
             <!-- ح. إدارة حسابات المديرين (أدمن مركزي فقط) -->
             <div id="admin-tab-admins" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
                 <h3 class="text-lg font-bold text-slate-800 border-b pb-2"><svg class="ic" aria-hidden="true"><use href="#i-briefcase"/></svg> إدارة حسابات المديرين (أدمن عادي)</h3>
-                <p class="text-[11px] text-slate-500">أنشئ حساب مدير بصلاحيات محددة. سيدخل المدير من نفس بوابة "دخول الإدارة" ببياناته الخاصة، وسيرى فقط التبويبات المسموح له بها.</p>
+                <p class="text-[11px] text-slate-500 leading-relaxed">أنشئ حساب مدير بصلاحيات محددة. يدخل المدير من «بوابة الإدارة» برقم الساب وإيميله وكلمة مروره، ويرى فقط التبويبات المسموح له بها. لو نسي كلمة المرور يستعيدها بنفسه من نفس الشاشة عبر إيميله المسجّل، أو تبعتله رابط الاستعادة من زر «إرسال رابط استعادة» في بطاقته.</p>
                 <div class="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/70 space-y-3">
                     <h4 class="text-xs font-bold text-slate-700">إنشاء / تعديل حساب مدير:</h4>
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -1687,26 +1698,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">الصلاحيات الممنوحة (التبويبات التي سيراها):</label>
-                        <div class="flex flex-wrap gap-3 text-xs" id="adm-sub-perms-container">
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="resets"> طلبات استعادة كلمة المرور</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="gallery"> معرض الصور</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="create"> إنشاء دورة</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="manage"> إدارة الامتحانات</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="users"> إدارة المشتركين</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="teams"> إدارة الفرق</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="analytics"> لوحة التحليلات</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="skills"> مصفوفة المهارات</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="suggestions"> المقترحات</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="appreciation"> شهادات التقدير</label>
-                            <label class="flex items-center gap-1.5"><input type="checkbox" name="sub_perm" value="backup"> نسخة احتياطية</label>
-                        </div>
-                        <div class="mt-2 pt-2 border-t border-slate-200/70">
-                            <label class="flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg w-fit">
-                                <input type="checkbox" name="sub_perm" value="full_access" onchange="toggleFullAccessWarning(this)">
-                                <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg> كل الصلاحيات (نفس صلاحيات الأدمن المركزي بالكامل)
-                            </label>
-                            <p class="text-[10px] text-rose-500 mt-1">تحذير: هذه الصلاحية تمنح الشخص كل إمكانيات الأدمن المركزي، بما في ذلك إنشاء وحذف حسابات مديرين آخرين. لا تمنحها إلا لثقتك الكاملة.</p>
-                        </div>
+                        <div id="adm-sub-perms-container" class="space-y-3"></div>
                     </div>
                     <button onclick="addSubAdmin()" class="bg-gradient-to-r from-slate-700 to-slate-900 hover:from-slate-800 hover:to-black text-white px-4 py-2 rounded-xl text-xs font-bold">حفظ حساب المدير</button>
                 </div>
@@ -2146,16 +2138,7 @@
             <input type="password" id="edit-sub-pass" placeholder="كلمة مرور جديدة (اتركه فارغًا للإبقاء عليها كما هي)" class="w-full px-3 py-2.5 border border-slate-200 bg-white rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 transition-all">
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">الصلاحيات الممنوحة:</label>
-                <div class="flex flex-wrap gap-3 text-xs" id="edit-sub-perms-container">
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="resets"> طلبات استعادة كلمة المرور</label>
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="gallery"> معرض الصور</label>
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="create"> إنشاء دورة</label>
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="manage"> إدارة الامتحانات</label>
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="users"> إدارة المشتركين</label>
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="teams"> إدارة الفرق</label>
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="analytics"> لوحة التحليلات</label>
-                    <label class="flex items-center gap-1.5"><input type="checkbox" name="edit_sub_perm" value="skills"> مصفوفة المهارات</label>
-                </div>
+                <div id="edit-sub-perms-container" class="space-y-3"></div>
             </div>
             <button onclick="saveSubAdminEdit()" class="w-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-bold py-2.5 rounded-xl transition-all shadow-md shadow-blue-200">حفظ التعديلات</button>
         </div>
@@ -2238,7 +2221,7 @@
             let res = await window.fetch(url, opts);
             // نقاط الدخول العامة (تسجيل الدخول / طلب استعادة كلمة المرور) لا تحتاج توكن أصلاً،
             // وأي 401 منها معناه بيانات دخول خاطئة، وليس "انتهاء جلسة" - فلا نطبّق منطق انتهاء الجلسة عليها
-            const isPublicAuthCall = ['/api/auth/admin-login', '/api/auth/user-login', '/api/auth/request-reset', '/api/auth/forgot-password']
+            const isPublicAuthCall = ['/api/auth/admin-login', '/api/auth/user-login', '/api/auth/request-reset', '/api/auth/forgot-password', '/api/auth/admin-forgot-password']
                 .some(p => url.includes(p)) || url.includes('/api/auth/session') || url.includes('/api/auth/logout');
             if (res.status === 401 && authToken && !isPublicAuthCall) {
                 // جرّب تجديد التوكن من الجلسة المحفوظة قبل اعتبار الجلسة منتهية
@@ -3222,6 +3205,50 @@
             }
         }
 
+        // --- تعديل حالة فرد من شاشة الحالة والورديات ---
+        let wsEditCtx = null;
+        function openWsEdit(sap, name, day, current) {
+            wsEditCtx = { sap, day };
+            document.getElementById('ws-edit-name').innerText = name + ' (' + sap + ')';
+            document.getElementById('ws-edit-from').value = day;
+            document.getElementById('ws-edit-to').value = '';
+            document.getElementById('ws-edit-current').innerHTML = wsStatusBadge(current);
+            document.getElementById('ws-edit-status').value = (current === 'مخططة' || current === 'بالخصم') ? 'شغال' : (current === 'شغال' ? 'مخططة' : 'شغال');
+            document.getElementById('ws-edit-notify').checked = true;
+            document.getElementById('ws-edit-msg').innerText = '';
+            wsEditHint();
+            document.getElementById('ws-edit-modal').classList.remove('hidden');
+        }
+        function closeWsEdit() { document.getElementById('ws-edit-modal').classList.add('hidden'); wsEditCtx = null; }
+        function wsEditHint() {
+            const v = document.getElementById('ws-edit-status').value;
+            const hints = {
+                'شغال': 'يوم عمل. لو اليوم جمعة أو سبت (وردية أولى) بيتسجل كاستثناء «شغال». في الأيام العادية بيشيل أي إجازة مسجلة.',
+                'مخططة': 'إجازة مخططة مسبقًا. تظهر في صفحة الموظف وإشعار «حالة الغد».',
+                'بالخصم': 'إجازة بالخصم. تظهر للموظف كإجازة بالخصم. الحالة دي بيانات عرض فقط ولا تؤثر على التقييم أو الجزاءات في النظام الحالي.',
+                'تلقائي': 'يمسح التسجيل اليدوي ويرجّع القاعدة الافتراضية: شغال، والجمعة إجازة رسمية، والسبت إجازة رسمية للوردية الأولى.',
+            };
+            document.getElementById('ws-edit-hint').innerText = hints[v] || '';
+        }
+        async function saveWsEdit() {
+            if (!wsEditCtx) return;
+            const msg = document.getElementById('ws-edit-msg');
+            const fd = new FormData();
+            fd.append('sap_id', wsEditCtx.sap);
+            fd.append('from_date', document.getElementById('ws-edit-from').value);
+            fd.append('to_date', document.getElementById('ws-edit-to').value);
+            fd.append('status', document.getElementById('ws-edit-status').value);
+            fd.append('notify', document.getElementById('ws-edit-notify').checked ? '1' : '0');
+            msg.className = 'text-xs font-semibold text-slate-400'; msg.innerText = 'جارِ الحفظ...';
+            try {
+                const res = await apiFetch('/api/admin/work-status/set-status', { method: 'POST', body: fd });
+                const d = await res.json();
+                if (!res.ok) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = d.detail || 'فشل الحفظ.'; return; }
+                closeWsEdit();
+                loadWsDay(); loadWsLeaves();
+            } catch (e) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'تعذّر الاتصال.'; }
+        }
+
         async function loadWsDay() {
             const d = document.getElementById('adm-ws-day-date').value || '';
             const cont = document.getElementById('adm-ws-day-list');
@@ -3230,12 +3257,13 @@
             const data = res.ok ? await res.json() : { members: [] };
             if (!data.members || !data.members.length) { cont.innerHTML = '<p class="text-xs text-slate-400">لا يوجد مشتركون بعد.</p>'; return; }
             cont.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs">
-                <thead><tr class="text-slate-400 border-b"><th class="py-2 pr-1 text-right font-bold">الاسم</th><th class="text-right font-bold">الإدارة</th><th class="text-right font-bold">الحالة</th><th class="text-right font-bold">الوردية</th></tr></thead>
+                <thead><tr class="text-slate-400 border-b"><th class="py-2 pr-1 text-right font-bold">الاسم</th><th class="text-right font-bold">الإدارة</th><th class="text-right font-bold">الحالة</th><th class="text-right font-bold">الوردية</th><th class="w-8"></th></tr></thead>
                 <tbody>${data.members.map(m => `<tr class="border-b border-slate-50">
                     <td class="py-2 pr-1 font-bold text-slate-700">${m.name} <span class="text-slate-400 font-mono text-[10px]">${m.sap_id}</span></td>
                     <td class="text-slate-500">${m.department || ''}</td>
                     <td>${wsStatusBadge(m.status)}</td>
-                    <td class="font-bold text-slate-600">${m.shift ? 'وردية ' + m.shift : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+                    <td class="font-bold text-slate-600">${m.shift ? 'وردية ' + m.shift : '—'}</td>
+                    <td class="text-left"><button onclick="openWsEdit('${m.sap_id}', '${(m.name || '').replace(/['"\\<>]/g, '')}', '${data.date}', '${m.status}')" title="تعديل الحالة" class="text-blue-500 hover:text-blue-700 p-1"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button></td></tr>`).join('')}</tbody></table></div>`;
         }
 
         async function loadWsLeaves() {
@@ -3468,6 +3496,21 @@
             const res = await apiFetch('/api/auth/request-reset', { method: 'POST', body: fd });
             const data = await res.json();
             alert(data.message || data.detail);
+        }
+
+        async function adminForgotPassword() {
+            const sap = (document.getElementById('admin-forgot-sap').value || document.getElementById('admin-login-sap').value || '').trim();
+            const em = (document.getElementById('admin-forgot-email').value || document.getElementById('admin-login-email').value || '').trim();
+            const msg = document.getElementById('admin-forgot-msg');
+            if (!sap || !em) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'اكتب رقم الساب والإيميل.'; return; }
+            const fd = new FormData(); fd.append('sap_id', sap); fd.append('email', em);
+            msg.className = 'text-xs font-semibold text-slate-400'; msg.innerText = 'جارِ الإرسال...';
+            try {
+                const res = await apiFetch('/api/auth/admin-forgot-password', { method: 'POST', body: fd });
+                const d = await res.json();
+                msg.className = 'text-xs font-semibold ' + (res.ok ? 'text-emerald-600' : 'text-rose-600');
+                msg.innerText = d.message || d.detail || 'تم.';
+            } catch (e) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'تعذّر الاتصال، حاول مرة أخرى.'; }
         }
 
         async function handleAdminLogin(e) {
@@ -7519,7 +7562,56 @@
         // --- إدارة حسابات المديرين (أدمن مركزي فقط) ---
         let lastLoadedSubAdmins = [];
 
+        const ADMIN_PERM_GROUPS = [
+            { title: 'الامتحانات والتدريب', items: [
+                ['create', 'إنشاء دورة', 'إنشاء الدورات والامتحانات الجديدة'],
+                ['manage', 'إدارة الامتحانات', 'إدارة وطباعة الامتحانات + المحاولات المعلّقة'],
+                ['skills', 'مصفوفة المهارات', 'مصفوفة المهارات + تقييم مهارات فرد'],
+                ['content', 'المحتوى التدريبي', 'المحتوى التدريبي + شريط الأخبار'],
+            ]},
+            { title: 'الأفراد والفرق', items: [
+                ['users', 'المشتركون والحالة', 'نشاط المشتركين، إدارة المشتركين، الحالة والورديات (وتعديل حالة الفرد)'],
+                ['teams', 'الفرق والتقييم', 'إدارة الفرق + بنود تقييم الأعضاء ومتابعة التقييمات'],
+            ]},
+            { title: 'المتابعة والتقدير', items: [
+                ['analytics', 'لوحة التحليلات', 'الرسوم والإحصائيات'],
+                ['suggestions', 'المقترحات', 'قراءة مقترحات المشتركين'],
+                ['appreciation', 'شهادات التقدير', 'إصدار وإدارة شهادات التقدير'],
+            ]},
+            { title: 'النظام', items: [
+                ['resets', 'طلبات استعادة كلمة المرور', 'معالجة طلبات المشتركين'],
+                ['gallery', 'معرض الصور والوسائط', 'رفع وحذف صور المعرض'],
+                ['backup', 'نسخة احتياطية', 'تنزيل النسخ الاحتياطية'],
+            ]},
+        ];
+        const ADMIN_PERM_LABELS = {};
+        ADMIN_PERM_GROUPS.forEach(g => g.items.forEach(i => { ADMIN_PERM_LABELS[i[0]] = i[1]; }));
+        ADMIN_PERM_LABELS.full_access = 'كل الصلاحيات';
+
+        function renderPermPicker(containerId, inputName, selected) {
+            const cont = document.getElementById(containerId);
+            if (!cont) return;
+            selected = selected || [];
+            cont.innerHTML = ADMIN_PERM_GROUPS.map(g => `
+                <div>
+                    <div class="text-[11px] font-extrabold text-slate-500 mb-1.5">${g.title}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${g.items.map(i => `<label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-white hover:border-blue-300 cursor-pointer has-[:checked]:border-blue-400 has-[:checked]:bg-blue-50/60">
+                            <input type="checkbox" name="${inputName}" value="${i[0]}" ${selected.includes(i[0]) ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-blue-600 shrink-0">
+                            <span class="min-w-0"><span class="block text-xs font-bold text-slate-800">${i[1]}</span><span class="block text-[10px] text-slate-500 leading-snug">${i[2]}</span></span>
+                        </label>`).join('')}
+                    </div>
+                </div>`).join('') + `
+                <div class="pt-2 border-t border-slate-200/70">
+                    <label class="flex items-start gap-2 p-2.5 rounded-xl border border-rose-200 bg-rose-50 cursor-pointer">
+                        <input type="checkbox" name="${inputName}" value="full_access" ${selected.includes('full_access') ? 'checked' : ''} onchange="toggleFullAccessWarning(this)" class="mt-0.5 w-4 h-4 accent-rose-600 shrink-0">
+                        <span class="min-w-0"><span class="block text-xs font-extrabold text-rose-700">⚠ كل الصلاحيات (مثل الأدمن المركزي)</span><span class="block text-[10px] text-rose-500 leading-snug">يشمل إنشاء وحذف حسابات مديرين آخرين. لا تمنحها إلا لثقة كاملة.</span></span>
+                    </label>
+                </div>`;
+        }
+
         async function loadSubAdmins() {
+            renderPermPicker('adm-sub-perms-container', 'sub_perm', []);
             const res = await apiFetch('/api/admin/admins');
             const admins = await res.json();
             lastLoadedSubAdmins = admins;
@@ -7529,26 +7621,38 @@
                 cont.innerHTML = '<p class="text-slate-500 text-xs">لا يوجد حسابات مديرين بعد.</p>';
                 return;
             }
-            const permLabels = {
-                resets: 'استعادة كلمة المرور', gallery: 'معرض الصور', create: 'إنشاء دورة',
-                manage: 'إدارة الامتحانات', users: 'إدارة المشتركين', teams: 'إدارة الفرق',
-                analytics: 'لوحة التحليلات', skills: 'مصفوفة المهارات',
-                suggestions: 'المقترحات', appreciation: 'شهادات التقدير', backup: 'نسخة احتياطية',
-                full_access: '<svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg> كل الصلاحيات',
-            };
-            cont.innerHTML = admins.map(a => `
-                <div class="p-3.5 bg-slate-50/80 border border-slate-200/70 rounded-2xl flex flex-col sm:flex-row justify-between sm:items-center gap-2">
-                    <div>
-                        <span class="font-bold text-slate-800">${a.name}</span>
-                        <span class="text-xs text-slate-500 font-mono"> (SAP: ${a.sap_id} - ${a.email})</span>
-                        <div class="flex flex-wrap gap-1 mt-1">
-                            ${a.permissions.length ? a.permissions.map(p => `<span class="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-100">${permLabels[p] || p}</span>`).join('') : '<span class="text-[10px] text-slate-400">بدون صلاحيات محددة</span>'}
+            const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+            cont.innerHTML = admins.map(a => {
+                const full = a.permissions.includes('full_access');
+                const chips = full
+                    ? '<span class="text-[10px] font-bold bg-rose-50 text-rose-700 px-2 py-0.5 rounded-full border border-rose-200">⚠ كل الصلاحيات</span>'
+                    : (a.permissions.length ? a.permissions.map(p => `<span class="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-100">${esc(ADMIN_PERM_LABELS[p] || p)}</span>`).join('') : '<span class="text-[10px] text-slate-400">لا صلاحيات</span>');
+                return `
+                <div class="p-3.5 bg-slate-50/80 border border-slate-200/70 rounded-2xl space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-800 text-sm">${esc(a.name)}</div>
+                            <div class="text-[11px] text-slate-500 font-mono break-all">SAP: ${esc(a.sap_id)} · ${esc(a.email)}</div>
                         </div>
+                        <span class="text-[10px] font-bold text-slate-400 shrink-0">${full ? 'كاملة' : a.permissions.length + ' صلاحية'}</span>
                     </div>
-                    <button onclick="openEditSubAdminModal('${a.sap_id}')" class="text-blue-600 hover:text-blue-800 font-bold text-xs shrink-0 ml-2">تعديل</button>
-                    <button onclick="deleteSubAdmin('${a.sap_id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs shrink-0">حذف الحساب</button>
-                </div>
-            `).join('');
+                    <div class="flex flex-wrap gap-1">${chips}</div>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="openEditSubAdminModal('${esc(a.sap_id)}')" class="text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg">تعديل</button>
+                        <button onclick="sendAdminResetLink('${esc(a.sap_id)}')" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-3 py-1.5 rounded-lg">✉ إرسال رابط استعادة كلمة المرور</button>
+                        <button onclick="deleteSubAdmin('${esc(a.sap_id)}')" class="text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg">حذف الحساب</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        async function sendAdminResetLink(sapId) {
+            if (!confirm('هنبعت رابط استعادة كلمة المرور على الإيميل المسجّل للمدير (صالح ساعة). متأكد؟')) return;
+            try {
+                const res = await apiFetch(`/api/admin/admins/${encodeURIComponent(sapId)}/send-reset`, { method: 'POST' });
+                const d = await res.json();
+                alert(d.message || d.detail || 'تم.');
+            } catch (e) { alert('تعذّر الاتصال، حاول مرة أخرى.'); }
         }
 
         function toggleFullAccessWarning(cb) {
@@ -7600,9 +7704,7 @@
             document.getElementById('edit-sub-name').value = a.name;
             document.getElementById('edit-sub-email').value = a.email;
             document.getElementById('edit-sub-pass').value = '';
-            document.querySelectorAll('input[name="edit_sub_perm"]').forEach(cb => {
-                cb.checked = a.permissions.includes(cb.value);
-            });
+            renderPermPicker('edit-sub-perms-container', 'edit_sub_perm', a.permissions);
             document.getElementById('sub-admin-edit-modal').classList.remove('hidden');
         }
 
@@ -7834,6 +7936,30 @@
             `).join('');
         }
     </script>
+
+    <div id="ws-edit-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onclick="if(event.target===this)closeWsEdit()">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3 max-h-[88vh] overflow-y-auto shadow-2xl">
+            <div class="flex justify-between items-center border-b pb-2">
+                <h3 class="font-bold text-slate-800 text-sm">تعديل حالة العمل</h3>
+                <button onclick="closeWsEdit()" class="text-slate-400 hover:text-slate-600 font-bold"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs"><span id="ws-edit-name" class="font-extrabold text-slate-800"></span><span id="ws-edit-current"></span></div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-[11px] font-bold text-slate-600 mb-1">من تاريخ</label><input id="ws-edit-from" type="date" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono"></div>
+                <div><label class="block text-[11px] font-bold text-slate-600 mb-1">إلى تاريخ (اختياري)</label><input id="ws-edit-to" type="date" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono"></div>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">الحالة الجديدة</label>
+                <select id="ws-edit-status" onchange="wsEditHint()" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
+                    <option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
+                </select>
+                <p id="ws-edit-hint" class="mt-1.5 text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-2.5"></p>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer"><input id="ws-edit-notify" type="checkbox" checked class="w-4 h-4 accent-blue-600"> إرسال إشعار للموظف بالتغيير</label>
+            <p id="ws-edit-msg" class="text-xs font-semibold"></p>
+            <button onclick="saveWsEdit()" class="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold py-2.5 rounded-xl shadow-md">حفظ</button>
+        </div>
+    </div>
 
     <!-- PWA: زر تثبيت عائم + شرح التثبيت اليدوي -->
     <div id="pwa-pill" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-5 z-[70] flex items-center gap-1 bg-slate-900 text-white rounded-full shadow-2xl pl-1 pr-4 py-1 text-xs font-bold" dir="rtl">

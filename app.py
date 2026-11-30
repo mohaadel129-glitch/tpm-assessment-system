@@ -55,6 +55,8 @@ from activity_routes import router as activity_router, init_activity_tables
 app.include_router(activity_router)
 from eval_excel_routes import router as eval_excel_router
 app.include_router(eval_excel_router)
+from admin_reset_routes import router as admin_reset_router
+app.include_router(admin_reset_router)
 from session_routes import router as session_router, init_session_tables, issue_session
 app.include_router(session_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")

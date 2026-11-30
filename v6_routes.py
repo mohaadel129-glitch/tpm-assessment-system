@@ -478,6 +478,81 @@ def admin_day_overview(day: str = "", admin: Dict = Depends(get_current_admin)):
 
 OFFICIAL_OFF = "إجازة رسمية"
 
+SET_STATUS_CHOICES = ("شغال", "مخططة", "بالخصم", "تلقائي")
+
+
+@router.post("/api/admin/work-status/set-status")
+def admin_set_status(
+    sap_id: str = Form(...),
+    from_date: str = Form(...),
+    to_date: str = Form(""),
+    status: str = Form(...),
+    notify: str = Form("1"),
+    admin: Dict = Depends(require_permission("users")),
+):
+    """تعديل حالة فرد من شاشة الحالة والورديات: شغال / مخططة / بالخصم / تلقائي (حذف السجل الصريح).
+    تغيير الحالة يحفظ سجلًا صريحًا في member_leaves بنفس منطق رفع الإكسل (الأحدث يكسب)،
+    ولا يؤثر على التقييم أو الجزاءات (لا يوجد ربط لها بالإجازات)."""
+    status = (status or "").strip()
+    if status not in SET_STATUS_CHOICES:
+        raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو تلقائي.")
+    try:
+        d1 = date.fromisoformat((from_date or "").strip())
+        d2 = date.fromisoformat((to_date or "").strip() or from_date.strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="التاريخ غير صحيح.")
+    if d2 < d1:
+        raise HTTPException(status_code=400, detail="تاريخ النهاية قبل البداية.")
+    if (d2 - d1).days > 30:
+        raise HTTPException(status_code=400, detail="الحد الأقصى 31 يومًا في المرة الواحدة.")
+    sap = (sap_id or "").strip()
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    ph = _ph(is_pg)
+    try:
+        c.execute(f"SELECT name FROM users WHERE sap_id = {ph}", (sap,))
+        u = c.fetchone()
+        if not u:
+            raise HTTPException(status_code=404, detail="المشترك غير موجود.")
+        name = u[0] or ""
+        days = []
+        d = d1
+        while d <= d2:
+            days.append(d.isoformat())
+            d += timedelta(days=1)
+        results = []
+        for iso in days:
+            c.execute(f"DELETE FROM member_leaves WHERE sap_id = {ph} AND leave_date = {ph}", (sap, iso))
+            if status == "تلقائي":
+                eff = _resolve_status(c, is_pg, sap, iso, None)
+            elif status == "شغال" and _weekend_default(c, is_pg, sap, iso) is None:
+                eff = "شغال"  # يوم عمل عادي أصلًا: لا حاجة لسجل صريح
+            else:
+                c.execute(
+                    f"INSERT INTO member_leaves (sap_id, name, leave_type, leave_date, batch_id) VALUES ({ph},{ph},{ph},{ph},{ph})",
+                    (sap, name, status, iso, "manual"),
+                )
+                eff = status
+            results.append((iso, eff))
+        eff_set = {e for _i, e in results}
+        if notify == "1":
+            if len(results) == 1:
+                iso, eff = results[0]
+                title = f"حالتك يوم {iso}: " + ("شغال" if eff == "شغال" else (eff if eff == OFFICIAL_OFF else f"إجازة {eff}"))
+                body = "عدّلت الإدارة حالتك في هذا اليوم."
+            else:
+                title = f"تم تعديل حالتك من {results[0][0]} إلى {results[-1][0]}"
+                body = "الحالة الجديدة: " + "، ".join(sorted(eff_set)) + ". التفاصيل في صفحتك الشخصية."
+            create_notification(c, is_pg, sap, title, body, "profile")
+        c.execute(
+            f"INSERT INTO status_uploads (batch_id, kind, filename, rows_count, uploaded_by) VALUES ({ph},{ph},{ph},{ph},{ph})",
+            ("manual", "manual-status", f"{sap}:{status}:{days[0]}..{days[-1]}", len(days), str(admin.get("sap_id", ""))),
+        )
+        conn.commit()
+        return {"ok": True, "days": len(days), "effective": [{"date": i, "status": e} for i, e in results], "notified": notify == "1"}
+    finally:
+        conn.close()
+
 
 # ==================== واجهة الموظف ====================
 
