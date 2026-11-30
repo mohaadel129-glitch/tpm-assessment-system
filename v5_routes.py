@@ -877,6 +877,39 @@ def send_push_to_sap(sap_id: str, title: str, body: str = "", link_tab: str = ""
         pass
 
 
+@router.post("/api/user/push/test")
+async def push_test(current_user: Dict[str, object] = Depends(get_current_user)):
+    """اختبار ذاتي: يرسل إشعارًا تجريبيًا لأجهزة المستخدم نفسه فقط، ويرجع نتيجة كل جهاز."""
+    if not push_enabled():
+        return {"enabled": False, "subscriptions": 0, "sent": 0, "errors": ["مفاتيح الإشعارات الفورية غير مضبوطة على السيرفر."]}
+    from pywebpush import webpush
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    ph = _ph(is_pg)
+    c.execute(f"SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE sap_id = {ph}", (str(current_user.get("sap_id")),))
+    rows = c.fetchall()
+    sent, errors, dead = 0, [], []
+    for sub_id, endpoint, p256dh, auth in rows:
+        try:
+            webpush(
+                subscription_info={"endpoint": endpoint, "keys": {"p256dh": p256dh, "auth": auth}},
+                data=json.dumps({"title": "اختبار الإشعارات ✅", "body": "الإشعارات شغالة على جهازك.", "link_tab": ""}, ensure_ascii=False),
+                vapid_private_key=VAPID_PRIVATE_KEY, vapid_claims={"sub": VAPID_SUBJECT}, timeout=10,
+            )
+            sent += 1
+        except Exception as e:
+            msg = str(e)[:160]
+            errors.append(msg)
+            if "410" in msg or "404" in msg:
+                dead.append(sub_id)
+    for sub_id in dead:
+        c.execute(f"DELETE FROM push_subscriptions WHERE id = {ph}", (sub_id,))
+    if dead:
+        conn.commit()
+    conn.close()
+    return {"enabled": True, "subscriptions": len(rows), "sent": sent, "errors": errors}
+
+
 # تفعيل خطاف Push: كل إشعار داخلي جديد يُرسل أيضًا كإشعار فوري (لو مفاتيح VAPID مضبوطة)
 shared.PUSH_HOOK = send_push_to_sap
 

@@ -281,6 +281,7 @@
                 <div class="flex justify-between items-center px-4 py-2.5 border-b border-slate-100 bg-slate-50">
                     <span class="text-xs font-black text-slate-700">الإشعارات</span>
                     <button onclick="markAllNotificationsRead()" class="text-[11px] font-bold text-blue-600 hover:text-blue-800">تحديد الكل كمقروء</button>
+                    <button onclick="testPushNow()" class="text-[11px] font-bold text-emerald-600 hover:text-emerald-800">🔔 اختبار</button>
                 </div>
                 <div id="notif-list" class="max-h-80 overflow-y-auto divide-y divide-slate-100"></div>
             </div>
@@ -2957,6 +2958,29 @@
             const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
             const rawData = atob(base64);
             return Uint8Array.from([...rawData].map(ch => ch.charCodeAt(0)));
+        }
+
+        async function testPushNow() {
+            if (!currentUser || currentUser.accountType !== 'user') {
+                alert('اختبار الإشعارات الفورية متاح من حساب الموظف (مش حساب الإدارة).'); return;
+            }
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                alert('المتصفح ده لا يدعم الإشعارات الفورية. على الآيفون ثبّت المنصة على الشاشة الرئيسية أولاً.'); return;
+            }
+            if (Notification.permission === 'denied') {
+                alert('الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح للموقع ثم أعد المحاولة.'); return;
+            }
+            await setupPushNotifications();
+            if (Notification.permission !== 'granted') { alert('لازم توافق على إذن الإشعارات لتفعيلها.'); return; }
+            try {
+                const res = await apiFetch('/api/user/push/test', { method: 'POST' });
+                const d = await res.json();
+                if (!res.ok) { alert(d.detail || 'تعذر الاختبار.'); return; }
+                if (!d.enabled) alert('الإشعارات الفورية غير مفعّلة على السيرفر.');
+                else if (!d.subscriptions) alert('لا يوجد اشتراك لجهازك. أعد المحاولة بعد السماح بالإشعارات.');
+                else if (d.sent) alert('تم إرسال إشعار تجريبي لـ ' + d.sent + ' جهاز. لو ما ظهرش خلال ثواني، أبلغ الإدارة.');
+                else alert('فشل الإرسال: ' + (d.errors[0] || 'سبب غير معروف'));
+            } catch (e) { alert('تعذر الاتصال بالسيرفر.'); }
         }
 
         async function setupPushNotifications() {
