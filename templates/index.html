@@ -2030,11 +2030,11 @@
                 <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
                     <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
                         <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
-                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">التسجيل نيابةً عن الغير</span><span class="block text-[11px] text-slate-500 leading-snug">حدّد من يقدر يسجّل نماذج إتقان باسم شخص آخر</span></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">تغيير صاحب النموذج</span><span class="block text-[11px] text-slate-500 leading-snug">حدّد من يقدر يغيّر اسم صاحب نموذج إتقان</span></span>
                         <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
                     </summary>
                     <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
-                        <p class="text-[11px] text-slate-500">الأشخاص اللي تحدّدهم هنا يقدروا يسجّلوا أي نموذج إتقان (OPL، كايزن، لماذا-لماذا، اعرف لماذا، تاج) باسم شخص تاني. الإنجاز بيتحسب للشخص المسجَّل له، واسم المسجِّل بيتحفظ على النموذج. الأدمن المركزي له الصلاحية دايمًا.</p>
+                        <p class="text-[11px] text-slate-500">الأشخاص اللي تحدّدهم هنا بيظهرلهم في أي نموذج إتقان (OPL، كايزن، لماذا-لماذا، اعرف لماذا، تاج) خانة «صاحب النموذج» يقدروا يغيّروها لأي اسم. الإنجاز بيتحسب لصاحب النموذج المختار. الأدمن المركزي له الصلاحية دايمًا.</p>
                         <div id="tpm-proxy-box" class="space-y-2"></div>
                         <button onclick="tpmSaveProxy()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ المسموح لهم</button>
                     </div>
@@ -4857,10 +4857,11 @@
         }
         function tpmProxyField() {
             if (!TPM_META || !TPM_META.can_proxy) return '';
+            const me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : {};
             return `<div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1">
-                <label class="block text-[11px] font-bold text-indigo-700"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> تسجيل نيابةً عن (اختياري)</label>
-                <input id="tpmf-on_behalf_name" list="tpm-people-list" placeholder="اتركه فاضي لو بتسجّل باسمك" class="w-full text-sm border border-indigo-200 rounded-xl px-3 py-2.5 bg-white">
-                <p class="text-[11px] text-indigo-500">الإنجاز هيتحسب للشخص المختار، واسمك بيتسجّل كـ «المسجِّل».</p></div>`;
+                <label class="block text-[11px] font-bold text-indigo-700"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg> صاحب النموذج</label>
+                <input id="tpmf-on_behalf_name" list="tpm-people-list" value="${tpmEsc(me.name || '')}" placeholder="اكتب أو اختر اسم صاحب النموذج" class="w-full text-sm border border-indigo-200 rounded-xl px-3 py-2.5 bg-white">
+                <p class="text-[11px] text-indigo-500">مسموح لك تغيّر اسم صاحب النموذج. الإنجاز بيتحسب للاسم المختار.</p></div>`;
         }
         function tpmBindProxy() {
             const el = document.getElementById('tpmf-on_behalf_name');
@@ -5078,7 +5079,8 @@
                 let title = data.title || '';
                 const payload = { ...data };
                 delete payload.title;
-                if (data.on_behalf_name) {
+                const _me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : {};
+                if (data.on_behalf_name && data.on_behalf_name !== _me.name) {
                     const pp = (TPM_META.people || []).find(x => x.name === data.on_behalf_name);
                     if (!pp) { alert('اختر اسم الشخص من القائمة.'); return; }
                     payload.on_behalf_of = pp.sap_id;
@@ -5813,7 +5815,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
         async function tpmSaveProxy() {
             const fd = new FormData(); fd.append('config', JSON.stringify(TPM_PROXY.list || []));
             const res = await apiFetch('/api/tpm-forms/proxy', { method: 'POST', body: fd });
-            alert(res.ok ? 'تم حفظ المسموح لهم بالتسجيل نيابةً عن غيرهم.' : 'تعذّر الحفظ (الأدمن المركزي فقط).');
+            alert(res.ok ? 'تم حفظ المسموح لهم بتغيير صاحب النموذج.' : 'تعذّر الحفظ (الأدمن المركزي فقط).');
         }
 
         async function tpmSaveTargets() {
