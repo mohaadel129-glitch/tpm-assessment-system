@@ -315,6 +315,24 @@
         #tpm-print-area .tp-w1 { width: 25%; }
         #tpm-print-area .tp-w2 { width: 37%; }
 
+
+        /* نافذة الدخول: مدمجة عشان تظهر كلها وزر الإغلاق على الشاشات الصغيرة */
+        #login-modal{ align-items:flex-start; padding:.75rem; }
+        #login-modal > div{ margin-top:.5rem; margin-bottom:.5rem; max-width:22rem; }
+        #login-modal #login-modal-content > .view-panel{ margin-top:0; }
+        #login-modal-content .view-panel > .relative{ padding:1.1rem 1.25rem !important; border-radius:1.5rem !important; }
+        #login-modal-content .view-panel > .absolute{ display:none; }
+        #login-modal-content img{ height:2.25rem !important; width:2.25rem !important; }
+        #login-modal-content .view-panel .mb-4{ margin-bottom:.4rem; }
+        #login-modal-content .view-panel .mb-6{ margin-bottom:.6rem; }
+        #login-modal-content h2{ font-size:1.15rem; }
+        #login-modal-content form{ display:flex; flex-direction:column; gap:.55rem; }
+        #login-modal-content form > *{ margin:0 !important; }
+        #login-modal-content input[type=text], #login-modal-content input[type=password], #login-modal-content input[type=email]{ padding-top:.6rem !important; padding-bottom:.6rem !important; font-size:.85rem; }
+        #login-modal-content button[type=submit]{ padding-top:.65rem !important; padding-bottom:.65rem !important; }
+        #login-modal-content .view-panel + .view-panel{ margin-top:0; }
+        #login-modal-content > .view-panel > p{ margin-top:.5rem !important; }
+        #login-modal > div > button{ top:.35rem !important; left:.35rem !important; width:2rem; height:2rem; }
 </style>
     <script>
         try { if (localStorage.getItem('tpm_dark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}
@@ -990,12 +1008,13 @@
                 </div>
                 <div id="profile-email-box" class="hidden pt-5 border-t border-slate-100 mt-5">
                     <h5 class="text-sm font-bold text-slate-700 mb-3">📧 بريدي الإلكتروني (لاستعادة كلمة المرور)</h5>
-                    <div class="flex flex-col sm:flex-row gap-2">
+                    <div id="profile-email-row" class="flex flex-col sm:flex-row gap-2">
                         <input type="email" id="profile-email-input" dir="ltr" class="flex-1 px-4 py-3 border border-slate-200 bg-slate-50/60 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" placeholder="name@example.com">
                         <button type="button" onclick="saveMyEmail()" class="bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold px-5 py-3 rounded-2xl shadow">حفظ وإرسال التأكيد</button>
                     </div>
                     <div class="flex items-center justify-between mt-2 gap-2">
                         <p id="profile-email-status" class="text-xs"></p>
+                        <button type="button" id="profile-email-change-btn" onclick="showEmailChange()" class="hidden whitespace-nowrap shrink-0 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl transition-all">تغيير الإيميل</button>
                         <button type="button" id="profile-email-resend" onclick="resendMyEmail()" class="hidden text-xs text-blue-600 hover:underline font-bold">إعادة إرسال رابط التأكيد</button>
                     </div>
                 </div>
@@ -2382,7 +2401,10 @@
             <div class="bg-white/95 backdrop-blur-sm p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
                 <div class="flex items-center justify-between flex-wrap gap-2">
                     <h3 class="text-lg sm:text-xl font-bold text-slate-800 flex items-center gap-2"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> نماذج إتقان التشغيلية</h3>
-                    <button onclick="tpmBackToList()" id="tpm-back-btn" class="hidden text-xs font-bold text-blue-600 hover:underline">← رجوع للقائمة</button>
+                    <div class="flex items-center gap-2">
+                        <button onclick="tpmBackToList()" id="tpm-back-btn" class="hidden text-xs font-bold text-blue-600 hover:underline">← رجوع للقائمة</button>
+                        <button onclick="tpmExitForms()" class="shrink-0 flex items-center gap-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-2 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg> رجوع للمنصة</button>
+                    </div>
                 </div>
                 <div class="flex gap-1.5 overflow-x-auto no-scrollbar" id="tpm-kind-tabs">
                     <button data-tpm-kind="opl" data-tpm-flag="tpm_opl" onclick="tpmSwitchKind('opl')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">دروس النقطة الواحدة OPL</button>
@@ -2535,6 +2557,7 @@
         }
         function closeLoginModal() {
             document.getElementById('login-modal').classList.add('hidden');
+            histPush({ v: 'view-login-user', modal: false });
         }
 
         // --- تكبير صور معرض التدريبات ---
@@ -2970,7 +2993,39 @@
 
         let previousViewBeforeLeaderboard = null;
 
-        function switchView(viewId) {
+        // ===== سجل التنقل: زرار الرجوع في المتصفح يرجّع الشاشة السابقة بدل إعادة تحميل الصفحة =====
+        let HIST_CURRENT = null;
+        function histPush(state) {
+            try {
+                const key = JSON.stringify(state);
+                if (HIST_CURRENT === key) return;
+                HIST_CURRENT = key;
+                history.pushState(state, '', location.pathname + location.search);
+            } catch (e) {}
+        }
+        window.addEventListener('popstate', (e) => {
+            const s = e.state;
+            const lm = document.getElementById('login-modal');
+            if (!s) return;
+            HIST_CURRENT = JSON.stringify(s);
+            const v = s.v;
+            const isLoginView = (v === 'view-login-user' || v === 'view-login-admin');
+            if (!currentUser) {
+                // غير مسجل: لا نفتح شاشات داخلية
+                if (!isLoginView && v !== 'view-leaderboards') return;
+                if (s.modal === false && lm) { lm.classList.add('hidden'); return; }
+            } else if (isLoginView) {
+                // مسجل دخول: لا نرجعه لشاشة الدخول بالرجوع للخلف
+                history.pushState({ v: document.querySelector('.view-panel:not(.hidden)')?.id || 'view-user-dashboard' }, '', location.pathname + location.search);
+                return;
+            }
+            if (!document.getElementById(v)) return;
+            switchView(v, true);
+            if (v === 'view-tpm-forms' && typeof tpmBackToList === 'function') { /* الحالة محفوظة في الصفحة */ }
+        });
+        try { history.replaceState({ v: 'view-login-user', modal: false }, '', location.pathname + location.search); HIST_CURRENT = JSON.stringify({ v: 'view-login-user', modal: false }); } catch (e) {}
+
+        function switchView(viewId, fromPop) {
             // نتذكر آخر شاشة كان الشخص فيها قبل ما يروح لوحة الشرف، عشان زرار "رجوع"
             const current = document.querySelector('.view-panel:not(.hidden)');
             if (current && current.id !== 'view-leaderboards' && viewId === 'view-leaderboards') {
@@ -2979,6 +3034,11 @@
 
             document.querySelectorAll('.view-panel').forEach(el => el.classList.add('hidden'));
             document.getElementById(viewId).classList.remove('hidden');
+            if (!fromPop) {
+                const isLoginV = (viewId === 'view-login-user' || viewId === 'view-login-admin');
+                if (isLoginV && !currentUser) { /* شاشة الدخول: الحالة الأصلية فقط، النافذة تُدار بعدها */ histPush({ v: viewId, modal: true }); }
+                else histPush({ v: viewId });
+            }
             const timerFloat = document.getElementById('exam-timer-float');
             if (timerFloat) timerFloat.classList.toggle('hidden', viewId !== 'view-exam-active');
             const introLanding = document.getElementById('site-intro-landing');
@@ -3748,11 +3808,21 @@
                 document.getElementById('profile-email-input').value = d.email || '';
                 const st = document.getElementById('profile-email-status');
                 if (!d.email) { st.className = 'text-xs font-semibold text-slate-400'; st.innerText = 'لم تضف إيميلًا بعد.'; }
-                else if (d.verified) { st.className = 'text-xs font-semibold text-emerald-600'; st.innerText = '✅ الإيميل مؤكَّد، تقدر تستعيد كلمة المرور بنفسك.'; }
+                else if (d.verified) { st.className = 'text-xs font-semibold text-emerald-600'; st.innerText = '✅ الإيميل مؤكَّد (' + d.email + ')، تقدر تستعيد كلمة المرور بنفسك.'; }
                 else { st.className = 'text-xs font-semibold text-amber-600'; st.innerText = '⏳ الإيميل غير مؤكَّد بعد. افتح الرابط الذي وصلك على الإيميل.'; }
                 document.getElementById('profile-email-resend').classList.toggle('hidden', !(d.email && !d.verified));
+                // الإيميل المؤكَّد: نخفي الحقل ونعرض زر "تغيير الإيميل" فقط
+                const confirmed = !!(d.email && d.verified);
+                document.getElementById('profile-email-row').classList.toggle('hidden', confirmed);
+                document.getElementById('profile-email-change-btn').classList.toggle('hidden', !confirmed);
                 box.classList.toggle('hidden', !d.mail_enabled);
             } catch (e) {}
+        }
+
+        function showEmailChange() {
+            document.getElementById('profile-email-row').classList.remove('hidden');
+            document.getElementById('profile-email-change-btn').classList.add('hidden');
+            const i = document.getElementById('profile-email-input'); i.value = ''; i.focus();
         }
 
         async function saveMyEmail() {
@@ -4569,7 +4639,14 @@
             return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         }
 
+        let TPM_RETURN_VIEW = 'view-user-dashboard';
+        function tpmExitForms() {
+            const adm = currentUser && (currentUser.accountType === 'admin' || currentUser.accountType === 'super_admin');
+            switchView(TPM_RETURN_VIEW || (adm ? 'view-admin-dashboard' : 'view-user-dashboard'));
+        }
         async function openTpmForms() {
+            const cur = document.querySelector('.view-panel:not(.hidden)');
+            if (cur && cur.id !== 'view-tpm-forms') TPM_RETURN_VIEW = cur.id;
             switchView('view-tpm-forms');
             if (!TPM_META) {
                 const res = await apiFetch('/api/tpm-forms/meta');
