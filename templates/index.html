@@ -513,7 +513,7 @@
             </div>
 
             <!-- شارات النتائج العامة للتدريب -->
-            <div id="platform-stats-badges" class="grid grid-cols-2 md:grid-cols-5 gap-3 reveal"></div>
+            <div id="platform-stats-badges" class="grid grid-cols-3 md:grid-cols-6 gap-3 reveal"></div>
 
             <!-- امتيازات المنصة -->
             <div class="reveal">
@@ -2766,19 +2766,23 @@
                 const box = document.getElementById('platform-stats-badges');
                 const badges = [
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>', value: s.courses_count, label: 'دورة وامتحان' },
-                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>', value: s.examinees_count, label: 'ممتحن' },
-                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>', value: s.submissions_count, label: 'محاولة امتحان' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>', value: s.users_count, label: 'مستخدم مسجل' },
-                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg>', value: s.teams_count, label: 'فريق TPM' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-scroll"/></svg>', value: s.opl_count, label: 'درس OPL' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg>', value: s.kaizen_count, label: 'كايزن' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg>', value: s.tags_count, label: 'تاج' },
+                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg>', value: s.machines_count, label: 'ماكينة' },
+                ];
+                const extra = [
+                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>', value: s.examinees_count, label: 'ممتحن' },
+                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>', value: s.submissions_count, label: 'محاولة امتحان' },
+                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg>', value: s.teams_count, label: 'فريق TPM' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-map"/></svg>', value: s.tag_matrix_count, label: 'ماكينة في تاج ماتريكس' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>', value: s.why_why_count, label: 'تحليل لماذا-لماذا' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>', value: s.know_why_count, label: 'اعرف لماذا' },
-                    { icon: '<svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg>', value: s.machines_count, label: 'ماكينة' },
                     { icon: '<svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>', value: s.machine_parts_count, label: 'جزء ماكينة' },
                 ];
+                window.TPM_STAT_TICKER = extra.map(e => `${e.label}: ${e.value}`);
+                if (typeof renderTicker === 'function') renderTicker();
                 box.innerHTML = badges.map(b => `
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-4 text-center shadow-sm">
                         <div class="text-xl mb-1">${b.icon}</div>
@@ -2868,18 +2872,22 @@
         })();
 
         // شريط الأخبار المتحرك (يتغذى من إعلانات الأدمن، ومعه نصائح افتراضية)
-        async function loadTicker() {
+        window.TPM_ANN_ITEMS = [];
+        function renderTicker() {
+            const texts = (window.TPM_ANN_ITEMS || []).concat(window.TPM_STAT_TICKER || []);
+            const items = texts.map(x => `<span class="ticker-item"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>${escHtml(x)}</span>`).join('');
             const track = document.getElementById('ticker-track');
-            if (!track) return;
+            if (!track || !items) return;
+            track.innerHTML = items + items;
+            const ut = document.getElementById('ticker-track-user');
+            if (ut) { ut.innerHTML = items + items; document.getElementById('user-ticker-wrap').classList.remove('hidden'); }
+        }
+        async function loadTicker() {
             try {
                 const res = await fetch('/api/public/announcements');
                 const d = await res.json();
-                const items = (d.items || []).map(a => `<span class="ticker-item"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>${escHtml(a.text)}</span>`).join('');
-                if (items) {
-                    track.innerHTML = items + items; // نسختين عشان الحلقة تبقى سلسة
-                    const ut = document.getElementById('ticker-track-user');
-                    if (ut) { ut.innerHTML = items + items; document.getElementById('user-ticker-wrap').classList.remove('hidden'); }
-                }
+                window.TPM_ANN_ITEMS = (d.items || []).map(a => a.text);
+                renderTicker();
             } catch (e) { console.warn('ticker failed', e); }
         }
         loadTicker();
