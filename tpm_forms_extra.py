@@ -277,6 +277,88 @@ def save_approvers(config: str = Form("{}"), admin: Dict = Depends(get_current_s
     return {"status": "success", "config": clean}
 
 
+@router.get("/api/tpm-forms/proxy")
+def get_proxy_cfg(admin: Dict = Depends(get_current_admin)):
+    from tpm_forms_routes import get_proxy
+    conn, is_pg = get_db()
+    try:
+        lst = get_proxy(conn)
+        c = conn.cursor()
+        c.execute("SELECT sap_id, name, department FROM users ORDER BY name")
+        people = [{"sap_id": r[0], "name": r[1], "department": r[2] or ""} for r in c.fetchall()]
+        have = {p["sap_id"] for p in people}
+        c.execute("SELECT sap_id, name FROM admins ORDER BY name")
+        people += [{"sap_id": r[0], "name": r[1], "department": "إدارة"} for r in c.fetchall() if r[0] not in have]
+    finally:
+        conn.close()
+    return {"list": lst, "people": people}
+
+
+@router.post("/api/tpm-forms/proxy")
+def save_proxy_cfg(config: str = Form("[]"), admin: Dict = Depends(get_current_super_admin)):
+    import json as _json
+    try:
+        raw = _json.loads(config or "[]")
+    except Exception:
+        raise HTTPException(status_code=400, detail="إعداد غير صالح.")
+    if not isinstance(raw, list):
+        raise HTTPException(status_code=400, detail="إعداد غير صالح.")
+    clean = list(dict.fromkeys(str(x).strip() for x in raw if str(x).strip()))
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute(f"DELETE FROM site_settings WHERE key = {ph}", ("tpm_proxy",))
+        c.execute(f"INSERT INTO site_settings (key, value) VALUES ({ph},{ph})", ("tpm_proxy", _json.dumps(clean, ensure_ascii=False)))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "list": clean}
+
+
+@router.get("/api/tpm-forms/tag-matrix")
+def tag_matrix(
+    factory: str = "", machine: str = "", year: str = "", month: str = "", tag_type: str = "",
+    user: Dict = Depends(get_current_any),
+):
+    """ماتريكس التاجات: ملخص (مفتوح/مغلق/إجمالي لكل نوع تاج) + جدول الظاهرة × الفاقد."""
+    from tpm_forms_routes import PHENOMENA, LOSS_ORDER, TAG_TYPES
+    conn, is_pg = get_db()
+    try:
+        c = conn.cursor()
+        c.execute("SELECT * FROM tags ORDER BY id DESC LIMIT 20000")
+        rows = [_row_to_dict(c, r) for r in c.fetchall()]
+    finally:
+        conn.close()
+    sel = []
+    for r in rows:
+        ex = r.get("extra") or {}
+        d = _item_date(r)
+        if factory and ex.get("factory") != factory:
+            continue
+        if machine and (ex.get("machine_name") or ex.get("machine")) != machine:
+            continue
+        if year and d[:4] != str(year):
+            continue
+        if month and d[5:7] != str(month).zfill(2):
+            continue
+        if tag_type and ex.get("tag_type") != tag_type:
+            continue
+        sel.append((r, ex))
+    types = list(TAG_TYPES)
+    summary = {"open": {}, "closed": {}, "total": {}}
+    for t in types:
+        summary["open"][t] = sum(1 for r, ex in sel if ex.get("tag_type") == t and r.get("status") != "closed")
+        summary["closed"][t] = sum(1 for r, ex in sel if ex.get("tag_type") == t and r.get("status") == "closed")
+        summary["total"][t] = sum(1 for r, ex in sel if ex.get("tag_type") == t)
+    grid = []
+    for ph_ in PHENOMENA:
+        grid.append({"phenomenon": ph_, "counts": [
+            sum(1 for r, ex in sel if ex.get("phenomenon_type") == ph_ and ex.get("loss") == ls) for ls in LOSS_ORDER]})
+    totals = [sum(1 for r, ex in sel if ex.get("loss") == ls) for ls in LOSS_ORDER]
+    return {"count": len(sel), "types": types, "summary": summary, "losses": LOSS_ORDER, "grid": grid, "totals": totals}
+
+
 # ------------------------------------------------------------------ التقارير
 def _hm_minutes(a: str, b: str) -> Optional[int]:
     try:

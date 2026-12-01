@@ -33,6 +33,11 @@
         body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', system-ui, sans-serif; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
         h1, h2, h3, .font-display { font-family: 'Tajawal', 'IBM Plex Sans Arabic', sans-serif; letter-spacing: -.01em; }
         .ic { width:1.05em; height:1.05em; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-0.15em; flex-shrink:0; display:inline-block; }
+        .ctl-sum::-webkit-details-marker{display:none}
+        .ctl-sum{list-style:none}
+        details[open]>.ctl-sum .ctl-chev{transform:rotate(180deg)}
+        details[open]>.ctl-sum>.ctl-chev{transform:rotate(180deg)}
+        .ctl-sec:hover{border-color:#c7d2fe}
         ::selection { background: rgba(37,99,235,.18); }
         button { cursor: pointer; }
         input, select, textarea { transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease; }
@@ -1994,9 +1999,11 @@
             </div>
 
             <!-- التحكم بالمنصة: وضع الصيانة + إظهار/إخفاء الفيتشرز (أدمن مركزي فقط) -->
-            <div id="admin-tab-controls" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
-                <h3 class="text-lg font-bold text-slate-800 border-b pb-2"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg> التحكم بالمنصة</h3>
-
+            <div id="admin-tab-controls" class="admin-tab-panel hidden space-y-4">
+                <div class="rounded-3xl p-5 text-white bg-gradient-to-l from-slate-800 via-slate-800 to-indigo-900 shadow-xl shadow-slate-300/40 flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+                    <div class="min-w-0"><h3 class="text-base sm:text-lg font-bold">التحكم بالمنصة</h3><p class="text-[11px] text-slate-300 leading-snug">الصيانة، أجزاء المنصة وصلاحياتها، المعتمدون، الأهداف، الطباعة. افتح أي قسم من العنوان.</p></div>
+                </div>
                 <div id="maintenance-mode-card" class="p-4 rounded-2xl border-2 border-rose-200 bg-rose-50/60 flex items-center justify-between gap-3">
                     <div>
                         <p class="font-bold text-rose-700 text-sm"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg> وضع الصيانة</p>
@@ -2008,16 +2015,62 @@
                         <div class="absolute right-1 top-1 w-5 h-5 bg-white rounded-full transition-all peer-checked:-translate-x-5"></div>
                     </label>
                 </div>
-
-                <div class="pt-2 border-t">
-                    <h4 class="text-sm font-bold text-slate-700 mb-2">إظهار/إخفاء أجزاء المنصة</h4>
-                    <p class="text-[11px] text-slate-500 mb-3">عطّل أي جزء مؤقتًا (هيختفي من واجهة الأفراد والمديرين، من غير ما تحتاج تعطّل الدخول كله).</p>
+                <div id="tpm-admin-cards" class="space-y-3">
+                <details class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-blue-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">أجزاء المنصة وصلاحيات الصفحات</span><span class="block text-[11px] text-slate-500 leading-snug">إظهار/إخفاء الأجزاء، ومن يفتح كل صفحة ومن يعدّل ويضيف</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500 mb-3">عطّل أي جزء مؤقتًا (هيختفي من واجهة الأفراد والمديرين، من غير ما تحتاج تعطّل الدخول كله).</p>
                     <div id="feature-flags-list" class="space-y-2"></div>
-                </div>
-
-                <div class="pt-3 border-t space-y-3" id="tpm-admin-cards">
-                    <h4 class="text-sm font-bold text-slate-700">لوجو الشركة على الأوراق المطبوعة</h4>
-                    <p class="text-[11px] text-slate-500">يظهر في رأس كل نموذج وتقرير مطبوع (لوجو 1 على اليمين بجانب اسم المنصة، ولوجو 2 على اليسار). PNG أو JPG حتى 2 ميجا.</p>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">التسجيل نيابةً عن الغير</span><span class="block text-[11px] text-slate-500 leading-snug">حدّد من يقدر يسجّل نماذج إتقان باسم شخص آخر</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500">الأشخاص اللي تحدّدهم هنا يقدروا يسجّلوا أي نموذج إتقان (OPL، كايزن، لماذا-لماذا، اعرف لماذا، تاج) باسم شخص تاني. الإنجاز بيتحسب للشخص المسجَّل له، واسم المسجِّل بيتحفظ على النموذج. الأدمن المركزي له الصلاحية دايمًا.</p>
+                        <div id="tpm-proxy-box" class="space-y-2"></div>
+                        <button onclick="tpmSaveProxy()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ المسموح لهم</button>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-emerald-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">معتمدو النماذج</span><span class="block text-[11px] text-slate-500 leading-snug">من يعتمد كل نوع نموذج (والكايزن حسب التأثير)</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500">حدّد مَن يعتمد كل نوع نموذج. الكايزن ممكن يتقسم حسب التأثير (مثلاً التأثير على «نقل وتداول/الأعطال» يعتمده شخص بعينه). لو النوع من غير معتمدين محددين، أي أدمن يعتمد. المعتمد المحدد يشوف سجلات النوع ويعتمدها أو يرفضها. التعيين للأدمن المركزي فقط.</p>
+                    <div id="tpm-approvers-box" class="space-y-2"></div>
+                    <button onclick="tpmSaveApprovers()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ المعتمدين</button>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-amber-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">الأهداف الشهرية لكل فرد</span><span class="block text-[11px] text-slate-500 leading-snug">هدف شهري لكل نوع نموذج</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500">كل الأهداف شهرية لكل فرد. كايزن: هدف للاقتراحات المقدَّمة (مقبولة أو مرفوضة) وهدف منفصل للمقبولة. المعلم المذكور في OPL / اعرف لماذا يُحسب له حتى مع معلمين آخرين. صفر = بلا هدف.</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="tpm-targets-inputs"></div>
+                    <button onclick="tpmSaveTargets()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ الأهداف</button>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-slate-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">هوية الطباعة (اللوجو)</span><span class="block text-[11px] text-slate-500 leading-snug">لوجو الشركة على النماذج والتقارير المطبوعة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500">يظهر في رأس كل نموذج وتقرير مطبوع (لوجو 1 على اليمين بجانب اسم المنصة، ولوجو 2 على اليسار). PNG أو JPG حتى 2 ميجا.</p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="border border-slate-200 rounded-2xl p-3 space-y-2">
                             <p class="text-xs font-bold text-slate-600">لوجو 1 (مثال: شعار الشركة)</p>
@@ -2032,15 +2085,8 @@
                             <input type="file" id="tpm-logo-file-2" accept="image/*" class="hidden" onchange="tpmUploadLogo(2, this)">
                         </div>
                     </div>
-                    <h4 class="text-sm font-bold text-slate-700 pt-2">الأهداف الشهرية لكل فرد</h4>
-                    <p class="text-[11px] text-slate-500">كل الأهداف شهرية لكل فرد. كايزن: هدف للاقتراحات المقدَّمة (مقبولة أو مرفوضة) وهدف منفصل للمقبولة. المعلم المذكور في OPL / اعرف لماذا يُحسب له حتى مع معلمين آخرين. صفر = بلا هدف.</p>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="tpm-targets-inputs"></div>
-                    <button onclick="tpmSaveTargets()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ الأهداف</button>
-                    <h4 class="text-sm font-bold text-slate-700 pt-3 border-t border-slate-100">معتمدو النماذج (لكل نوع)</h4>
-                    <p class="text-[11px] text-slate-500">حدّد مَن يعتمد كل نوع نموذج. الكايزن ممكن يتقسم حسب التأثير (مثلاً التأثير على «نقل وتداول/الأعطال» يعتمده شخص بعينه). لو النوع من غير معتمدين محددين، أي أدمن يعتمد. المعتمد المحدد يشوف سجلات النوع ويعتمدها أو يرفضها. التعيين للأدمن المركزي فقط.</p>
-                    <div id="tpm-approvers-box" class="space-y-2"></div>
-                    <button onclick="tpmSaveApprovers()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ المعتمدين</button>
-
+                    </div>
+                </details>
                 </div>
             </div>
 
@@ -2429,7 +2475,7 @@
                 <div class="flex items-center justify-between flex-wrap gap-2">
                     <h4 class="font-bold text-slate-700" id="tpm-list-title">النماذج</h4>
                     <div class="flex gap-2">
-                        <button id="tpm-print-matrix-btn" onclick="tpmPrintTagMatrix()" class="hidden text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة التاج ماتريكس</button>
+                        <button id="tpm-print-matrix-btn" onclick="tpmPrintTagMatrix()" class="hidden text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> التاج ماتريكس</button>
                         <button id="tpm-tpl-btn" onclick="tpmDownloadTemplate()" class="hidden text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-100 transition-all">⬇ قالب Excel</button>
                         <button id="tpm-import-btn" onclick="document.getElementById('tpm-import-file').click()" class="hidden text-xs font-bold px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-100 transition-all">⬆ رفع بيانات سابقة</button>
                         <input type="file" id="tpm-import-file" accept=".xlsx" class="hidden" onchange="tpmImportFile(this)">
@@ -3453,7 +3499,7 @@
             if (tabId === 'admin-tab-activity') loadActivityAdmin();
             if (tabId === 'admin-tab-suggestions') loadSuggestions();
             if (tabId === 'admin-tab-appreciation') loadAppreciationList();
-            if (tabId === 'admin-tab-controls') { loadFeatureFlagsAdmin(); tpmLoadAdminCards(); tpmLoadApprovers(); }
+            if (tabId === 'admin-tab-controls') { loadFeatureFlagsAdmin(); tpmLoadAdminCards(); tpmLoadApprovers(); tpmLoadProxy(); }
             if (tabId === 'admin-tab-content') { if (!contentAdminTab) switchContentAdminTab('training'); }
             if (tabId === 'admin-tab-eval-criteria') { loadEvalCriteriaAdmin(); loadEvalOverviewAdmin(); loadViolationsOverviewAdmin(); loadPendingEvalsAdmin(); loadPeriodsAdmin(); loadDevActionsAdmin(); }
             if (tabId === 'admin-tab-backup') loadAutoBackupsAdmin();
@@ -4568,7 +4614,8 @@
                         <div class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full transition-all peer-checked:-translate-x-5"></div>
                     </label>
                 </div>
-                <div id="pa-box-${f.key}" class="mt-2"></div>
+                <details class="mt-2 ctl-sub"><summary class="ctl-sum text-[11px] font-bold text-indigo-600 cursor-pointer select-none flex items-center gap-1"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> صلاحيات الصفحة (من يفتح / من يعدّل) <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg></summary>
+                <div id="pa-box-${f.key}" class="mt-2"></div></details>
                 </div>
             `).join('') + '<datalist id="pa-people">' + pa.people.map(p => `<option value="${tpmEsc(p.name)} — ${tpmEsc(p.sap_id)}">`).join('') + '</datalist>';
             flags.filter(f => f.key !== 'maintenance_mode').forEach(f => paRender(f.key));
@@ -4802,6 +4849,28 @@
                 <span class="text-[11px] font-bold text-slate-500">${label}</span>${inner}</label>`;
         }
 
+        function tpmBindLoss() {
+            const ml = document.getElementById('tpmf-main_loss'), ls = document.getElementById('tpmf-loss');
+            if (!ml || !ls) return;
+            const fill = () => { ls.innerHTML = '<option value=""></option>' + ((TPM_META.loss_groups || {})[ml.value] || []).map(x => `<option>${tpmEsc(x)}</option>`).join(''); };
+            ml.onchange = fill; fill();
+        }
+        function tpmProxyField() {
+            if (!TPM_META || !TPM_META.can_proxy) return '';
+            return `<div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1">
+                <label class="block text-[11px] font-bold text-indigo-700"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> تسجيل نيابةً عن (اختياري)</label>
+                <input id="tpmf-on_behalf_name" list="tpm-people-list" placeholder="اتركه فاضي لو بتسجّل باسمك" class="w-full text-sm border border-indigo-200 rounded-xl px-3 py-2.5 bg-white">
+                <p class="text-[11px] text-indigo-500">الإنجاز هيتحسب للشخص المختار، واسمك بيتسجّل كـ «المسجِّل».</p></div>`;
+        }
+        function tpmBindProxy() {
+            const el = document.getElementById('tpmf-on_behalf_name');
+            if (!el) return;
+            el.oninput = () => {
+                const p = (TPM_META.people || []).find(x => x.name === el.value.trim());
+                const me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : {};
+                ['issuer', 'owner'].forEach(k => { const f = document.getElementById('tpmf-' + k); if (f) f.value = p ? p.name : (me.name || ''); });
+            };
+        }
         function tpmVal(key) {
             const el = document.getElementById('tpmf-' + key);
             return el ? el.value.trim() : '';
@@ -4862,7 +4931,7 @@
             document.getElementById('tpm-form-title').innerText = 'نموذج جديد: ' + TPM_KIND_NAMES[TPM_KIND];
             TPM_MULTI = {};
             const me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : {};
-            let h = '<datalist id="tpm-people-list">' + (TPM_META.people || []).map(p => `<option value="${tpmEsc(p.name)}">`).join('') + '</datalist>';
+            let h = '<datalist id="tpm-people-list">' + (TPM_META.people || []).map(p => `<option value="${tpmEsc(p.name)}">`).join('') + '</datalist>' + tpmProxyField();
             const today = new Date().toISOString().slice(0, 10);
 
             if (TPM_KIND === 'opl') {
@@ -4983,12 +5052,15 @@
                     ${tpmInput('سبب التأخير', 'delay_reason', 'select', {options: [''].concat(TPM_META.delay_reasons)})}
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    ${tpmInput('نوع الظاهرة', 'phenomenon_type')}
-                    ${tpmInput('الفاقد', 'loss')}
+                    ${tpmInput('نوع الظاهرة', 'phenomenon_type', 'select', {options: [''].concat(TPM_META.phenomena || [])})}
+                    ${tpmInput('الفاقد الرئيسي', 'main_loss', 'select', {options: [''].concat(Object.keys(TPM_META.loss_groups || {}))})}
+                    ${tpmInput('الفاقد', 'loss', 'select', {options: ['']})}
                 </div>`;
             }
             document.getElementById('tpm-form-fields').innerHTML = h;
             tpmBindFactoryMachine();
+            tpmBindLoss();
+            tpmBindProxy();
             Object.keys(TPM_MULTI).forEach(tpmMultiRender);
         }
 
@@ -5006,6 +5078,12 @@
                 let title = data.title || '';
                 const payload = { ...data };
                 delete payload.title;
+                if (data.on_behalf_name) {
+                    const pp = (TPM_META.people || []).find(x => x.name === data.on_behalf_name);
+                    if (!pp) { alert('اختر اسم الشخص من القائمة.'); return; }
+                    payload.on_behalf_of = pp.sap_id;
+                }
+                delete payload.on_behalf_name;
                 if (TPM_KIND === 'opl') {
                     payload.body = data.body || ''; payload.category = data.category || '';
                     payload.teachers = [0,1,2,3].map(i => { const t = tpmMultiVal('tch'+i+'_a'), st = tpmMultiVal('tch'+i+'_b'); return {date: data['tch'+i+'_date'], teacher: t.join('، '), student: st.join('، '), teacher_list: t, student_list: st, eval: data['tch'+i+'_ev']}; });
@@ -5706,6 +5784,38 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             alert(res.ok ? 'تم حفظ المعتمدين.' : 'تعذّر الحفظ (الأدمن المركزي فقط).');
         }
 
+        let TPM_PROXY = {list: [], people: []};
+        async function tpmLoadProxy() {
+            const res = await apiFetch('/api/tpm-forms/proxy');
+            if (!res.ok) return;
+            TPM_PROXY = await res.json();
+            tpmRenderProxy();
+        }
+        function tpmRenderProxy() {
+            const box = document.getElementById('tpm-proxy-box');
+            if (!box) return;
+            const nm = s => ((TPM_PROXY.people || []).find(p => p.sap_id === s) || {}).name || s;
+            const cur = TPM_PROXY.list || [];
+            box.innerHTML = `<div class="flex flex-wrap gap-1.5">${cur.length ? cur.map(s => `<span class="inline-flex items-center gap-1 bg-indigo-50 border border-indigo-100 text-indigo-700 text-[11px] font-bold rounded-full px-2.5 py-1">${tpmEsc(nm(s))}<button type="button" onclick="tpmProxyRemove('${tpmEsc(s)}')" class="text-indigo-400 hover:text-rose-600">×</button></span>`).join('') : '<span class="text-[11px] text-slate-400">لا أحد (الأدمن المركزي فقط).</span>'}</div>
+                <div class="flex gap-2"><input list="tpm-proxy-people" id="tpm-proxy-in" placeholder="اكتب الاسم أو الساب" class="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2">
+                <button type="button" onclick="tpmProxyAdd()" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100">إضافة</button></div>
+                <datalist id="tpm-proxy-people">${(TPM_PROXY.people || []).map(p => `<option value="${tpmEsc(p.name)} — ${tpmEsc(p.sap_id)}">`).join('')}</datalist>`;
+        }
+        function tpmProxyAdd() {
+            const v = (document.getElementById('tpm-proxy-in').value || '').trim();
+            if (!v) return;
+            const sap = (v.split('—')[1] || '').trim() || ((TPM_PROXY.people || []).find(p => p.name === v || p.sap_id === v) || {}).sap_id;
+            if (!sap) { alert('اختر الاسم من القائمة.'); return; }
+            if (!TPM_PROXY.list.includes(sap)) TPM_PROXY.list.push(sap);
+            tpmRenderProxy();
+        }
+        function tpmProxyRemove(sap) { TPM_PROXY.list = (TPM_PROXY.list || []).filter(s => s !== sap); tpmRenderProxy(); }
+        async function tpmSaveProxy() {
+            const fd = new FormData(); fd.append('config', JSON.stringify(TPM_PROXY.list || []));
+            const res = await apiFetch('/api/tpm-forms/proxy', { method: 'POST', body: fd });
+            alert(res.ok ? 'تم حفظ المسموح لهم بالتسجيل نيابةً عن غيرهم.' : 'تعذّر الحفظ (الأدمن المركزي فقط).');
+        }
+
         async function tpmSaveTargets() {
             const fd = new FormData();
             ['opl', 'kaizen', 'kaizen_ok', 'why_why', 'know_why', 'tags'].forEach(k => fd.append(k, document.getElementById('tpm-target-' + k).value || '0'));
@@ -5841,20 +5951,75 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             setTimeout(() => { document.body.classList.remove('tpm-printing'); area.classList.add('hidden'); }, 500);
         }
 
+        const TPM_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+        let TPM_MATRIX = null;
+        function tpmMatrixFilters() {
+            const g = id => (document.getElementById(id) || {}).value || '';
+            return {factory: g('tpmx-factory'), machine: g('tpmx-machine'), year: g('tpmx-year'), month: g('tpmx-month'), tag_type: g('tpmx-type')};
+        }
+        function tpmMatrixMachines() {
+            const f = (document.getElementById('tpmx-factory') || {}).value || '';
+            const fm = TPM_META.factory_machines || {};
+            return f ? (fm[f] || []) : [].concat(...Object.values(fm));
+        }
+        function tpmMatrixMachineOpts() {
+            const el = document.getElementById('tpmx-machine'); if (!el) return;
+            const cur = el.value;
+            el.innerHTML = '<option value="">الكل</option>' + tpmMatrixMachines().map(m => `<option ${m === cur ? 'selected' : ''}>${tpmEsc(m)}</option>`).join('');
+        }
         async function tpmPrintTagMatrix() {
-            const res = await apiFetch('/api/tpm-forms/tags');
-            if (!res.ok) return;
-            const items = (await res.json()).items || [];
+            document.getElementById('tpm-list-title').innerText = 'التاج ماتريكس';
+            document.getElementById('tpm-back-btn').classList.remove('hidden');
+            const yr = new Date().getFullYear();
+            const sel = 'block text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white';
+            const opt = (arr, fn) => '<option value="">الكل</option>' + arr.map(fn).join('');
+            document.getElementById('tpm-items').innerHTML = `
+                <div class="flex items-end gap-2 flex-wrap">
+                    <label class="text-[11px] font-bold text-slate-500">المصنع<select id="tpmx-factory" onchange="tpmMatrixMachineOpts();tpmLoadMatrix()" class="${sel}">${opt(TPM_META.factories || [], f => `<option>${tpmEsc(f)}</option>`)}</select></label>
+                    <label class="text-[11px] font-bold text-slate-500">الماكينة<select id="tpmx-machine" onchange="tpmLoadMatrix()" class="${sel}"></select></label>
+                    <label class="text-[11px] font-bold text-slate-500">العام<select id="tpmx-year" onchange="tpmLoadMatrix()" class="${sel}">${opt(Array.from({length: yr - 2023}, (_, i) => 2024 + i), y => `<option ${y === yr ? 'selected' : ''}>${y}</option>`)}</select></label>
+                    <label class="text-[11px] font-bold text-slate-500">الشهر<select id="tpmx-month" onchange="tpmLoadMatrix()" class="${sel}">${opt(TPM_MONTHS.map((m, i) => [m, i + 1]), ([m, i]) => `<option value="${i}">${m}</option>`)}</select></label>
+                    <label class="text-[11px] font-bold text-slate-500">نوع التاج<select id="tpmx-type" onchange="tpmLoadMatrix()" class="${sel}">${opt(TPM_META.tag_types || [], t => `<option>${tpmEsc(t)}</option>`)}</select></label>
+                    <button onclick="tpmMatrixPrint()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة</button>
+                </div>
+                <div id="tpm-matrix-out" class="space-y-3 tpr"></div>`;
+            tpmMatrixMachineOpts();
+            tpmLoadMatrix();
+        }
+        function tpmMatrixTitle() {
+            const f = tpmMatrixFilters();
+            const mn = f.machine || (f.factory ? f.factory : 'كل الماكينات');
+            return `تقرير تاجات عن ${mn} لشهر ${f.month ? TPM_MONTHS[f.month - 1] : 'كل الشهور'} ${f.year || 'كل الأعوام'}`;
+        }
+        function tpmMatrixTablesHtml(d, cls) {
+            const th = 'bg-slate-100 font-bold', cell = 'border border-slate-200 px-2 py-1.5 text-center text-xs';
+            const t1 = `<table class="${cls} w-full"><tr><td class="${cell} ${th}">نوع التاج</td>${d.types.map(t => `<td class="${cell} ${th}">${tpmEsc(t)}</td>`).join('')}</tr>
+                ${[['التاجات المفتوحة', 'open'], ['التاجات المغلقة', 'closed'], ['إجمالي التاجات', 'total']].map(([l, k]) => `<tr><td class="${cell} font-bold">${l}</td>${d.types.map(t => `<td class="${cell}">${d.summary[k][t] || 0}</td>`).join('')}</tr>`).join('')}</table>`;
+            const t2 = `<table class="${cls} w-full"><tr><td class="${cell} ${th}">الظاهرة</td>${d.losses.map(l => `<td class="${cell} ${th}">${tpmEsc(l)}</td>`).join('')}</tr>
+                ${d.grid.map(r => `<tr><td class="${cell} font-bold">${tpmEsc(r.phenomenon)}</td>${r.counts.map(n => `<td class="${cell}">${n}</td>`).join('')}</tr>`).join('')}
+                <tr><td class="${cell} ${th}">الإجمالي</td>${d.totals.map(n => `<td class="${cell} ${th}">${n}</td>`).join('')}</tr></table>`;
+            return {t1, t2};
+        }
+        async function tpmLoadMatrix() {
+            const q = new URLSearchParams(tpmMatrixFilters()).toString();
+            const res = await apiFetch('/api/tpm-forms/tag-matrix?' + q);
+            const out = document.getElementById('tpm-matrix-out');
+            if (!res.ok || !out) return;
+            TPM_MATRIX = await res.json();
+            const {t1, t2} = tpmMatrixTablesHtml(TPM_MATRIX, 'tpm-mx');
+            out.innerHTML = `<p class="text-sm font-bold text-slate-700">${tpmEsc(tpmMatrixTitle())} <span class="text-[11px] font-normal text-slate-400">(${TPM_MATRIX.count} تاج)</span></p>
+                <p class="text-xs font-bold text-slate-500">ملخص التاجات</p><div class="overflow-x-auto">${t1}</div>
+                <p class="text-xs font-bold text-slate-500">ملخص الظواهر والفواقد</p><div class="overflow-x-auto">${t2}</div>`;
+        }
+        function tpmMatrixPrint() {
+            if (!TPM_MATRIX) return;
+            const {t1, t2} = tpmMatrixTablesHtml(TPM_MATRIX, 'tp-table tp-matrix');
             const area = document.getElementById('tpm-print-area');
             area.innerHTML = `${tpmPrintHead('التاج ماتريكس — Tag Matrix')}
-            <table class="tp-table tp-matrix"><tr>
-                <td>رقم التاج</td><td>التاريخ</td><td>النوع</td><td>الحالة</td><td>المصنع</td><td>الماكينة</td><td>المشكلة</td><td>الإجراء التصحيحي</td><td>المدة</td>
-            </tr>${items.map(it => { const ex = it.extra || {}; return `<tr>
-                <td>${tpmEsc(ex.model_no || it.tag_no || '')}</td><td>${tpmEsc(ex.date || '')}</td><td>${tpmEsc(ex.tag_type || '')}</td>
-                <td>${tpmEsc((TPM_STATUS_NAMES[it.status] || [''])[0])}</td><td>${tpmEsc(ex.factory || '')}</td>
-                <td>${tpmEsc(ex.machine_name || ex.machine || '')}</td><td>${tpmEsc(it.title)}</td>
-                <td>${tpmEsc(ex.description || '')}</td><td>${tpmEsc(ex.duration || '')}</td>
-            </tr>`; }).join('')}</table>`;
+                <p style="font-weight:800;font-size:13px;margin:8px 0">${tpmEsc(tpmMatrixTitle())}</p>
+                <p style="font-weight:700;font-size:12px;margin:6px 0">ملخص التاجات</p>${t1}
+                <p style="font-weight:700;font-size:12px;margin:10px 0 6px">ملخص الظواهر والفواقد</p>${t2}
+                <p style="font-weight:700;font-size:12px;margin-top:28px">توقيع قائد فريق الصيانة الذاتية</p><p style="margin-top:18px">________________________</p>`;
             area.classList.remove('hidden');
             if (area.parentElement !== document.body) document.body.appendChild(area);
             document.body.classList.add('tpm-printing');

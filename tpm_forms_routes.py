@@ -92,6 +92,26 @@ APPROVER_KINDS = ["opl", "kaizen", "why_why", "know_why", "tags"]
 KAIZEN_EFFECTS = ["P", "Q", "C", "D", "S", "M"]
 
 
+def get_proxy(conn) -> list:
+    """مَن يحق لهم تسجيل نماذج إتقان نيابةً عن غيرهم (يحدّدهم الأدمن)."""
+    try:
+        c = conn.cursor()
+        c.execute("SELECT value FROM site_settings WHERE key = 'tpm_proxy'")
+        r = c.fetchone()
+        v = json.loads(r[0]) if r and r[0] else []
+        return [str(x) for x in v] if isinstance(v, list) else []
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return []
+
+
+def can_proxy(conn, user: Dict) -> bool:
+    return user.get("type") == "super_admin" or user.get("sap_id", "") in get_proxy(conn)
+
+
 def _account_name(conn, is_pg, sap: str) -> str:
     c = conn.cursor()
     ph = _ph(is_pg)
@@ -194,6 +214,16 @@ TAG_TYPES = ["إنتاج", "صيانة", "5S", "سلامة وصحة مهنية"]
 SHIFTS = ["شبلانجة", "كفر شكر", "طوخ"]
 OPL_CLASSES = ["تحسين", "معرفة", "مشكلة"]
 REPORT_TYPES = ["يومي", "أسبوعي", "شهري", "ربع سنوي", "نصف سنوي", "سنوي"]
+PHENOMENA = ["العيوب الطفيفة", "مصادر التلوث", "مصادر تالف الجودة", "الأماكن الغير آمنة",
+             "الأماكن صعب الوصول إليها", "العناصر الغير ضرورية", "عدم تحقق الشروط الأساسية"]
+LOSS_GROUPS = {
+    "فاقد يعوق كفاءة المعدة": ["توقف المعدة", "انخفاض سرعة المعدة"],
+    "فاقد يعوق كفاءة البشر": ["وقت انتظار العامل", "أخطاء تشغيل"],
+    "فاقد يعوق استخدام موارد الإنتاج": ["هدر المواد", "استهلاك زائد"],
+    "فاقد يعوق زمن تحميل المعدات": ["تأخير التحميل", "إعداد غير فعال"],
+}
+LOSS_ORDER = ["إعداد غير فعال", "تأخير التحميل", "استهلاك زائد", "هدر المواد",
+              "أخطاء تشغيل", "وقت انتظار العامل", "انخفاض سرعة المعدة", "توقف المعدة"]
 DELAY_REASONS = ["انتظار قطع غيار", "انتظار التصنيع الخارجي", "انتظار الفنيين", "قيد التنفيذ", "جاهزة للاستخدام"]
 
 KINDS = {
@@ -271,6 +301,7 @@ def tpm_meta(user: Dict = Depends(get_current_any)):
             {"sap_id": r[0], "name": r[1], "department": r[2], "role": r[3]}
             for r in c.fetchall()
         ]
+        _cp = can_proxy(conn, user)
     finally:
         conn.close()
     return {
@@ -282,6 +313,9 @@ def tpm_meta(user: Dict = Depends(get_current_any)):
         "opl_classes": OPL_CLASSES,
         "report_types": REPORT_TYPES,
         "delay_reasons": DELAY_REASONS,
+        "phenomena": PHENOMENA,
+        "loss_groups": LOSS_GROUPS,
+        "can_proxy": _cp,
         "machines": machines,
         "people": people,
     }
@@ -393,14 +427,27 @@ async def create_form(
     try:
         _seed_machines(conn, is_pg)
         # القائم بالإعداد / صاحب الفكرة = صاحب الحساب المسجَّل دخوله دائمًا
-        me_name = _account_name(conn, is_pg, user.get("sap_id", ""))
+        owner_sap = user.get("sap_id", "")
+        behalf = str(data.pop("on_behalf_of", "") or "").strip()
+        data.pop("recorded_by", None)
+        data.pop("recorded_by_sap", None)
+        if behalf and behalf != owner_sap:
+            if not can_proxy(conn, user):
+                raise HTTPException(status_code=403, detail="غير مسموح لك بالتسجيل نيابةً عن غيرك.")
+            tname = _account_name(conn, is_pg, behalf)
+            if not tname:
+                raise HTTPException(status_code=400, detail="الشخص المختار غير موجود.")
+            data["recorded_by"] = _account_name(conn, is_pg, owner_sap) or owner_sap
+            data["recorded_by_sap"] = owner_sap
+            owner_sap = behalf
+        me_name = _account_name(conn, is_pg, owner_sap)
         if me_name:
             if tbl == "kaizen":
                 data["owner"] = me_name
             else:
                 data["issuer"] = me_name
-            data["prepared_by_sap"] = user.get("sap_id", "")
-        insert_record(conn, is_pg, tbl, title, data, user.get("sap_id", ""))
+            data["prepared_by_sap"] = owner_sap
+        insert_record(conn, is_pg, tbl, title, data, owner_sap)
         conn.commit()
         c = conn.cursor()
         c.execute(f"SELECT * FROM {tbl} ORDER BY id DESC LIMIT 1")
