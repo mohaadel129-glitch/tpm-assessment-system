@@ -68,6 +68,8 @@ from session_routes import router as session_router, init_session_tables, issue_
 app.include_router(session_router)
 from media_usage_routes import router as media_usage_router
 app.include_router(media_usage_router)
+from tpm_forms_extra import router as tpm_forms_extra_router
+app.include_router(tpm_forms_extra_router)
 from tpm_forms_routes import router as tpm_forms_router
 app.include_router(tpm_forms_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -507,6 +509,15 @@ def init_db_tables():
             ("tpm_charts", 1, "شارتات نتائج TPM في الصفحة الرئيسية"),
             ("training_tab", 1, "تبويب التدريب (فيديو/صوت/PDF)"),
             ("instructions_tab", 1, "تبويب التعليمات والخرائط"),
+            ("tpm_forms", 1, "نماذج إتقان (القسم كله)"),
+            ("tpm_opl", 1, "نماذج: دروس OPL"),
+            ("tpm_kaizen", 1, "نماذج: كايزن"),
+            ("tpm_why_why", 1, "نماذج: لماذا-لماذا"),
+            ("tpm_know_why", 1, "نماذج: اعرف لماذا"),
+            ("tpm_tags", 1, "نماذج: التاجات"),
+            ("tpm_machines", 1, "نماذج: الماكينات"),
+            ("tpm_targets", 1, "الأهداف الشهرية للأفراد"),
+            ("tpm_reports", 1, "تقارير التاجات والماكينات"),
         ]
         for key, enabled, label in default_flags:
             q_seed = (

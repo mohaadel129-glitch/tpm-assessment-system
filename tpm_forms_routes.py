@@ -25,6 +25,15 @@ def _is_admin(user: Dict) -> bool:
 router = APIRouter()
 
 
+def _logo_state():
+    try:
+        from tpm_forms_extra import logo_state
+        st = logo_state()
+        return {"1": st.get("print_logo_1", ""), "2": st.get("print_logo_2", "")}
+    except Exception:
+        return {"1": "", "2": ""}
+
+
 @router.get("/api/tpm-forms/site-branding")
 def site_branding():
     """اسم المنصة والمصنع لرؤوس النماذج المطبوعة (عام، بلا بيانات حساسة)."""
@@ -38,6 +47,7 @@ def site_branding():
         "suffix": vals.get("platform_suffix", "TPM Hub"),
         "factory": vals.get("factory_name", ""),
         "company": vals.get("company_name", ""),
+        "logos": _logo_state(),
     }
 
 FACTORIES = ["فوم 1", "فوم 2", "التحضير"]
@@ -144,6 +154,62 @@ def tpm_meta(user: Dict = Depends(get_current_any)):
     }
 
 
+def insert_record(conn, is_pg, tbl, title, data, sap, status=None, closed=False):
+    """يُدخل سجلًا واحدًا (يستخدمه الحفظ العادي واستيراد الإكسل) ويرجع رقم النموذج."""
+    ph = _ph(is_pg)
+    model_no = _next_model_no(conn, is_pg, tbl)
+    data["model_no"] = model_no
+    extra = json.dumps(data, ensure_ascii=False)
+    c = conn.cursor()
+
+    if tbl == "opl":
+        c.execute(
+            f"""INSERT INTO opl (title, body, category, machine_id, status, created_by, extra_json)
+                VALUES ({ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+            (title, data.get("body", ""), data.get("category", ""),
+             data.get("machine_id") or None, sap, extra),
+        )
+    elif tbl == "kaizen":
+        c.execute(
+            f"""INSERT INTO kaizen (title, before_text, after_text, benefit, machine_id, status, created_by, extra_json)
+                VALUES ({ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+            (title, data.get("before_text", ""), data.get("after_text", ""),
+             data.get("benefit", ""), data.get("machine_id") or None, sap, extra),
+        )
+    elif tbl == "why_why":
+        whys = (data.get("whys") or [""] * 5)[:5] + [""] * 5
+        c.execute(
+            f"""INSERT INTO why_why (title, why1, why2, why3, why4, why5, root_cause, countermeasure, machine_id, status, created_by, extra_json)
+                VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+            (title, whys[0], whys[1], whys[2], whys[3], whys[4],
+             data.get("root_cause", ""), data.get("countermeasure", ""),
+             data.get("machine_id") or None, sap, extra),
+        )
+    elif tbl == "know_why":
+        c.execute(
+            f"""INSERT INTO know_why (title, purpose, consequence, how_to, frequency, machine_id, status, created_by, extra_json)
+                VALUES ({ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+            (title, data.get("purpose", ""), data.get("consequence", ""),
+             data.get("how_to", ""), data.get("frequency", ""),
+             data.get("machine_id") or None, sap, extra),
+        )
+    elif tbl == "tags":
+        c.execute(
+            f"""INSERT INTO tags (tag_no, title, description, tag_type, location, machine_id, status, created_by, extra_json)
+                VALUES ({ph},{ph},{ph},{ph},{ph},{ph},'open',{ph},{ph})""",
+            (model_no, title, data.get("description", ""), data.get("tag_type", ""),
+             data.get("location", ""), data.get("machine_id") or None, sap, extra),
+        )
+    if status or closed:
+        c.execute(f"SELECT id FROM {tbl} ORDER BY id DESC LIMIT 1")
+        new_id = c.fetchone()[0]
+        if status:
+            c.execute(f"UPDATE {tbl} SET status = {ph} WHERE id = {ph}", (status, new_id))
+        if closed and tbl == "tags":
+            c.execute(f"UPDATE tags SET closed_at = {ph} WHERE id = {ph}", (cairo_now(), new_id))
+    return model_no
+
+
 @router.post("/api/tpm-forms/{kind}")
 async def create_form(
     kind: str,
@@ -187,51 +253,9 @@ async def create_form(
     ph = _ph(is_pg)
     try:
         _seed_machines(conn, is_pg)
-        model_no = _next_model_no(conn, is_pg, tbl)
-        data["model_no"] = model_no
-        extra = json.dumps(data, ensure_ascii=False)
-        c = conn.cursor()
-        sap = user.get("sap_id", "")
-
-        if tbl == "opl":
-            c.execute(
-                f"""INSERT INTO opl (title, body, category, machine_id, status, created_by, extra_json)
-                    VALUES ({ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
-                (title, data.get("body", ""), data.get("category", ""),
-                 data.get("machine_id") or None, sap, extra),
-            )
-        elif tbl == "kaizen":
-            c.execute(
-                f"""INSERT INTO kaizen (title, before_text, after_text, benefit, machine_id, status, created_by, extra_json)
-                    VALUES ({ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
-                (title, data.get("before_text", ""), data.get("after_text", ""),
-                 data.get("benefit", ""), data.get("machine_id") or None, sap, extra),
-            )
-        elif tbl == "why_why":
-            whys = (data.get("whys") or [""] * 5)[:5] + [""] * 5
-            c.execute(
-                f"""INSERT INTO why_why (title, why1, why2, why3, why4, why5, root_cause, countermeasure, machine_id, status, created_by, extra_json)
-                    VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
-                (title, whys[0], whys[1], whys[2], whys[3], whys[4],
-                 data.get("root_cause", ""), data.get("countermeasure", ""),
-                 data.get("machine_id") or None, sap, extra),
-            )
-        elif tbl == "know_why":
-            c.execute(
-                f"""INSERT INTO know_why (title, purpose, consequence, how_to, frequency, machine_id, status, created_by, extra_json)
-                    VALUES ({ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
-                (title, data.get("purpose", ""), data.get("consequence", ""),
-                 data.get("how_to", ""), data.get("frequency", ""),
-                 data.get("machine_id") or None, sap, extra),
-            )
-        elif tbl == "tags":
-            c.execute(
-                f"""INSERT INTO tags (tag_no, title, description, tag_type, location, machine_id, status, created_by, extra_json)
-                    VALUES ({ph},{ph},{ph},{ph},{ph},{ph},'open',{ph},{ph})""",
-                (model_no, title, data.get("description", ""), data.get("tag_type", ""),
-                 data.get("location", ""), data.get("machine_id") or None, sap, extra),
-            )
+        insert_record(conn, is_pg, tbl, title, data, user.get("sap_id", ""))
         conn.commit()
+        c = conn.cursor()
         c.execute(f"SELECT * FROM {tbl} ORDER BY id DESC LIMIT 1")
         row = c.fetchone()
         out = _row_to_dict(c, row)
