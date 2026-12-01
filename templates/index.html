@@ -5923,6 +5923,62 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             ['pwa-install-btn', 'pwa-pill'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.add('hidden'); });
         }
         setTimeout(_pwaShowPill, 2500);
+
+        // --- النسخة: أول فتح أو نسخة قديمة مخزنة => تحديث إجباري لآخر نسخة ---
+        const PAGE_BUILD = '{{ build }}';
+        async function checkBuildAndRefresh() {
+            try {
+                const r = await fetch('/api/public/version', { cache: 'no-store' });
+                const live = (await r.json()).build;
+                if (!live || live === PAGE_BUILD) { try { localStorage.setItem('tpm_build', live || PAGE_BUILD); } catch (e) {} return; }
+                if (sessionStorage.getItem('tpm_reloaded_for') === live) return;
+                sessionStorage.setItem('tpm_reloaded_for', live);
+                try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(g => g.update().catch(() => {}))); } catch (e) {}
+                try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {}
+                location.replace(location.pathname + '?v=' + live);
+            } catch (e) {}
+        }
+        checkBuildAndRefresh();
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuildAndRefresh(); });
+
+        // --- بوابة التثبيت ---
+        let PWA_GATE_DONE = false;
+        function pwaGateLater() {
+            PWA_GATE_DONE = true;
+            try { localStorage.setItem('pwa_gate_dismissed', String(Date.now())); } catch (e) {}
+            document.getElementById('pwa-gate').classList.add('hidden');
+        }
+        async function pwaGateInstall() {
+            if (deferredInstallPrompt) {
+                PWA_GATE_DONE = true;
+                deferredInstallPrompt.prompt();
+                try { await deferredInstallPrompt.userChoice; } catch (e) {}
+                deferredInstallPrompt = null; window.__bip = null;
+                document.getElementById('pwa-gate').classList.add('hidden');
+            }
+        }
+        function pwaGateRender() {
+            const g = document.getElementById('pwa-gate');
+            if (!g || PWA_GATE_DONE || _pwaStandalone()) return;
+            let dis = 0; try { dis = parseInt(localStorage.getItem('pwa_gate_dismissed') || '0', 10); } catch (e) {}
+            if (dis && (Date.now() - dis) < 86400000) return;
+            const env = _pwaEnv(), body = document.getElementById('pwa-gate-body'), btn = document.getElementById('pwa-gate-install');
+            if (deferredInstallPrompt) { body.innerHTML = ''; btn.classList.remove('hidden'); }
+            else if (env.ios) {
+                btn.classList.add('hidden');
+                body.innerHTML = '<ol class="list-decimal pr-5 space-y-1.5"><li>افتح الموقع في <b>Safari</b>.</li><li>اضغط زر <b>المشاركة</b> ⬆️ تحت.</li><li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>إضافة</b>.</li></ol>';
+            } else if (env.inApp) {
+                btn.classList.add('hidden');
+                body.innerHTML = 'إنت فاتح الموقع من جوه تطبيق. اضغط <b>⋮</b> واختار <b>«فتح في المتصفح»</b> (Chrome) وبعدين ثبّته.';
+            } else {
+                btn.classList.add('hidden');
+                body.innerHTML = 'من قائمة المتصفح <b>⋮</b> اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.';
+            }
+            g.classList.remove('hidden');
+        }
+        window.addEventListener('beforeinstallprompt', () => setTimeout(pwaGateRender, 300));
+        window.addEventListener('appinstalled', () => { const g = document.getElementById('pwa-gate'); if (g) g.classList.add('hidden'); });
+        setTimeout(pwaGateRender, 3500);
         // iOS لا يدعم اقتراح التثبيت البرمجي — نعرض خطوات «إضافة إلى الشاشة الرئيسية» بدلًا منه
         (function () {
             const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
@@ -9761,6 +9817,18 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             <div class="flex items-center justify-between mb-3"><h3 class="font-extrabold text-slate-900">📲 تثبيت المنصة كتطبيق</h3><button onclick="closePwaHelp()" class="text-slate-400 font-bold">✕</button></div>
             <div id="pwa-help-body"></div>
             <button onclick="closePwaHelp()" class="mt-4 w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-xs">تمام</button>
+        </div>
+    </div>
+
+    <!-- بوابة تثبيت التطبيق: ظاهرة بوضوح لحد ما يتثبت أو يختار «لاحقًا» -->
+    <div id="pwa-gate" class="hidden fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" dir="rtl">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-6 text-center shadow-2xl space-y-4">
+            <img src="/api/public/site-image/site-icon-192?v=2" alt="" class="w-20 h-20 rounded-2xl mx-auto shadow-lg">
+            <h3 class="text-lg font-extrabold text-slate-800">ثبّت إتقان كتطبيق</h3>
+            <p class="text-xs text-slate-500 font-semibold leading-6">أسرع في الفتح، بتوصلك الإشعارات، ويشتغل بشاشة كاملة زي أي تطبيق.</p>
+            <div id="pwa-gate-body" class="text-xs text-slate-600 font-semibold text-right leading-6"></div>
+            <button id="pwa-gate-install" onclick="pwaGateInstall()" class="w-full text-sm font-bold px-4 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg">تثبيت التطبيق الآن</button>
+            <button onclick="pwaGateLater()" class="w-full text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600">لاحقًا</button>
         </div>
     </div>
 </body>

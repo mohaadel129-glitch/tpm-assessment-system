@@ -2626,7 +2626,31 @@ async def serve_home(request: Request):
             return RedirectResponse("/setup", status_code=302)
     except Exception:
         pass
-    return templates.TemplateResponse(request, "index.html", {"site": site_config.get_all()})
+    return templates.TemplateResponse(request, "index.html", {"site": site_config.get_all(), "build": _build_id()})
+
+
+def _build_id() -> str:
+    """بصمة النسخة المنشورة (من ملفات الواجهة والسيرفر) — تتغير تلقائيًا مع كل نشر."""
+    global _BUILD_ID
+    try:
+        return _BUILD_ID
+    except NameError:
+        pass
+    import hashlib as _h
+    h = _h.sha256()
+    for f in (BASE_DIR / "templates" / "index.html", BASE_DIR / "app.py", BASE_DIR / "tpm_forms_extra.py", BASE_DIR / "tpm_forms_routes.py"):
+        try:
+            h.update(f.read_bytes())
+        except Exception:
+            pass
+    _BUILD_ID = h.hexdigest()[:12]
+    return _BUILD_ID
+
+
+@app.get("/api/public/version")
+def public_version():
+    return Response(content=json.dumps({"build": _build_id()}), media_type="application/json",
+                    headers={"Cache-Control": "no-store, max-age=0"})
 
 
 @app.get("/favicon.ico")
