@@ -5178,17 +5178,22 @@
             document.getElementById('mf-rows').innerHTML = TPM_MF_ROWS.map((r, i) => `<div class="border border-slate-200 rounded-2xl p-3 space-y-2">
                 <div class="grid grid-cols-3 gap-2">
                     <select id="mf-machine-${i}" class="${inp}">${machines.map(x => `<option ${x === r.machine ? 'selected' : ''}>${tpmEsc(x)}</option>`).join('')}</select>
-                    <input id="mf-sap-${i}" placeholder="رقم الساب" value="${tpmEsc(r.sap || '')}" class="${inp}">
-                    <input id="mf-name-${i}" list="mf-people" placeholder="الاسم" value="${tpmEsc(r.name || '')}" onchange="tpmMfFill(${i})" class="${inp}">
+                    <input id="mf-sap-${i}" list="mf-saps" placeholder="رقم الساب" value="${tpmEsc(r.sap || '')}" oninput="tpmMfSap(${i})" class="${inp}">
+                    <input id="mf-name-${i}" list="mf-people" placeholder="الاسم" value="${tpmEsc(r.name || '')}" oninput="tpmMfFill(${i})" class="${inp}">
                 </div>
                 <div class="grid grid-cols-2 gap-1.5">${Object.entries(TPM_MF.checks).map(([k, lab]) => `<label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600"><input type="checkbox" id="mf-${k}-${i}" ${r[k] ? 'checked' : ''}>${lab}</label>`).join('')}</div>
                 <input id="mf-notes-${i}" placeholder="ملاحظات" value="${tpmEsc(r.notes || '')}" class="${inp}">
-            </div>`).join('') + '<datalist id="mf-people">' + TPM_MF.people.map(p => `<option value="${tpmEsc(p.name)}">`).join('') + '</datalist>';
+            </div>`).join('') + '<datalist id="mf-people">' + TPM_MF.people.map(p => `<option value="${tpmEsc(p.name)}">`).join('') + '</datalist><datalist id="mf-saps">' + TPM_MF.people.map(p => `<option value="${tpmEsc(p.sap_id)}" label="${tpmEsc(p.name)}">`).join('') + '</datalist>';
+        }
+        function tpmMfSap(i) {
+            const s = document.getElementById('mf-sap-' + i).value.trim();
+            const p = TPM_MF.people.find(x => String(x.sap_id).toLowerCase() === s.toLowerCase());
+            if (p) document.getElementById('mf-name-' + i).value = p.name;
         }
         function tpmMfFill(i) {
-            const n = document.getElementById('mf-name-' + i).value;
+            const n = document.getElementById('mf-name-' + i).value.trim();
             const p = TPM_MF.people.find(x => x.name === n);
-            if (p && !document.getElementById('mf-sap-' + i).value) document.getElementById('mf-sap-' + i).value = p.sap_id;
+            if (p) document.getElementById('mf-sap-' + i).value = p.sap_id;
         }
         async function tpmMfSave() {
             tpmMfRead();

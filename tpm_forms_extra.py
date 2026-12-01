@@ -828,7 +828,7 @@ def mf_meta(user: Dict = Depends(get_current_any)):
         nxt = c.fetchone()[0]
     finally:
         conn.close()
-    sup = [p for p in people if any(w in p["job"] for w in ("مشرف", "انتاج", "إنتاج", "تحضير"))] or people
+    sup = [p for p in people if p["job"].strip() in ("مشرف إنتاج", "مشرف انتاج", "مشرف تحضير")] or people
     return {"factories": MF_FACTORIES, "types": MF_REPORT_TYPES, "shifts": MF_SHIFTS, "checks": MF_CHECK_AR,
             "supervisors": sup, "people": people, "next_no": str(nxt), "count": n, "last_date": last or ""}
 
