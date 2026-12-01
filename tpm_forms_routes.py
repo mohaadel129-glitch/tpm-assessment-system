@@ -1,0 +1,407 @@
+# -*- coding: utf-8 -*-
+"""نماذج إتقان التشغيلية: OPL / كايزن / لماذا-لماذا / اعرف لماذا / تاجات / ماكينات.
+مبنية على تطبيق الديسكتوب الخاص بالمستخدم (OKKWD.py) وقوالب الطباعة Drafts.xlsx."""
+import json
+from typing import Dict, Optional
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+
+from shared import cairo_now, decode_token, get_current_admin, get_current_user, get_db
+
+
+async def get_current_any(authorization: Optional[str] = Header(None)) -> Dict[str, object]:
+    """أي جلسة صالحة: فرد أو أدمن."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="يلزم تسجيل الدخول أولاً.")
+    payload = decode_token(authorization.split(" ", 1)[1])
+    if payload.get("type") not in ("user", "admin", "super_admin"):
+        raise HTTPException(status_code=401, detail="جلسة غير صالحة.")
+    return payload
+
+
+def _is_admin(user: Dict) -> bool:
+    return user.get("type") in ("admin", "super_admin")
+
+router = APIRouter()
+
+
+@router.get("/api/tpm-forms/site-branding")
+def site_branding():
+    """اسم المنصة والمصنع لرؤوس النماذج المطبوعة (عام، بلا بيانات حساسة)."""
+    try:
+        import site_config
+        vals = site_config.get_all()
+    except Exception:
+        vals = {}
+    return {
+        "platform": vals.get("platform_name", "إتقان"),
+        "suffix": vals.get("platform_suffix", "TPM Hub"),
+        "factory": vals.get("factory_name", ""),
+        "company": vals.get("company_name", ""),
+    }
+
+FACTORIES = ["فوم 1", "فوم 2", "التحضير"]
+FACTORY_MACHINES = {
+    "فوم 1": [f"ماكينة {i}" for i in range(1, 9)],
+    "فوم 2": [f"ماكينة {i}" for i in range(1, 10)],
+    "التحضير": ["ماكينة تحضير 1", "ماكينة تحضير 2"],
+}
+TEAMS = ["الصيانة الذاتية", "الصيانة المخططة", "التدريب والتعليم", "التحسين المستمر", "السلامة والصحة المهنية"]
+TAG_TYPES = ["إنتاج", "صيانة", "5S", "سلامة وصحة مهنية"]
+SHIFTS = ["شبلانجة", "كفر شكر", "طوخ"]
+OPL_CLASSES = ["تحسين", "معرفة", "مشكلة"]
+REPORT_TYPES = ["يومي", "أسبوعي", "شهري", "ربع سنوي", "نصف سنوي", "سنوي"]
+DELAY_REASONS = ["انتظار قطع غيار", "انتظار التصنيع الخارجي", "انتظار الفنيين", "قيد التنفيذ", "جاهزة للاستخدام"]
+
+KINDS = {
+    "opl": "opl",
+    "kaizen": "kaizen",
+    "why_why": "why_why",
+    "know_why": "know_why",
+    "tags": "tags",
+}
+PREFIX = {"opl": "OPL", "kaizen": "KZ", "why_why": "WW", "know_why": "KW", "tags": "TG"}
+
+
+def _ph(is_pg: bool) -> str:
+    return "%s" if is_pg else "?"
+
+
+def _ensure_kind(kind: str) -> str:
+    if kind not in KINDS:
+        raise HTTPException(status_code=404, detail="نوع النموذج غير معروف.")
+    return KINDS[kind]
+
+
+def _seed_machines(conn, is_pg: bool) -> None:
+    """تعبئة الماكينات القياسية أول مرة (حسب تطبيق المستخدم)."""
+    c = conn.cursor()
+    ph = _ph(is_pg)
+    c.execute("SELECT COUNT(*) FROM machines")
+    if (c.fetchone()[0] or 0) > 0:
+        return
+    for factory, names in FACTORY_MACHINES.items():
+        for i, name in enumerate(names, 1):
+            code = f"{factory}-{i}"
+            c.execute(
+                f"INSERT INTO machines (code, name, area, status) VALUES ({ph}, {ph}, {ph}, 'running')",
+                (code, name, factory),
+            )
+    conn.commit()
+
+
+def _next_model_no(conn, is_pg: bool, kind: str) -> str:
+    c = conn.cursor()
+    c.execute(f"SELECT COUNT(*) FROM {kind}")
+    n = (c.fetchone()[0] or 0) + 1
+    return f"{PREFIX[kind]}-{n:04d}"
+
+
+def _row_to_dict(c, row) -> Dict:
+    cols = [d[0] for d in c.description]
+    d = dict(zip(cols, row))
+    for k in ("created_at", "reviewed_at", "closed_at"):
+        if d.get(k) is not None:
+            d[k] = str(d[k])
+    try:
+        d["extra"] = json.loads(d.get("extra_json") or "{}")
+    except Exception:
+        d["extra"] = {}
+    d.pop("extra_json", None)
+    return d
+
+
+@router.get("/api/tpm-forms/meta")
+def tpm_meta(user: Dict = Depends(get_current_any)):
+    conn, is_pg = get_db()
+    try:
+        _seed_machines(conn, is_pg)
+        c = conn.cursor()
+        c.execute("SELECT id, code, name, area, status FROM machines ORDER BY area, name")
+        machines = [
+            {"id": r[0], "code": r[1], "name": r[2], "area": r[3], "status": r[4]}
+            for r in c.fetchall()
+        ]
+        # أسماء المستخدمين للإكمال التلقائي (المعلم/الطالب/القائم بالإعداد)
+        c.execute("SELECT sap_id, name, department, role FROM users ORDER BY name")
+        people = [
+            {"sap_id": r[0], "name": r[1], "department": r[2], "role": r[3]}
+            for r in c.fetchall()
+        ]
+    finally:
+        conn.close()
+    return {
+        "factories": FACTORIES,
+        "factory_machines": FACTORY_MACHINES,
+        "teams": TEAMS,
+        "tag_types": TAG_TYPES,
+        "shifts": SHIFTS,
+        "opl_classes": OPL_CLASSES,
+        "report_types": REPORT_TYPES,
+        "delay_reasons": DELAY_REASONS,
+        "machines": machines,
+        "people": people,
+    }
+
+
+@router.post("/api/tpm-forms/{kind}")
+async def create_form(
+    kind: str,
+    title: str = Form(""),
+    payload: str = Form("{}"),
+    image1: Optional[UploadFile] = File(None),
+    image2: Optional[UploadFile] = File(None),
+    user: Dict = Depends(get_current_any),
+):
+    tbl = _ensure_kind(kind)
+    try:
+        data = json.loads(payload or "{}")
+    except Exception:
+        raise HTTPException(status_code=400, detail="بيانات غير صالحة.")
+    title = (title or data.get("title") or "").strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="اكتب عنوان النموذج.")
+
+    # رفع الصور (OPL / كايزن) إلى Cloudinary
+    urls = []
+    for f in (image1, image2):
+        if f is None:
+            continue
+        content = await f.read()
+        if not content:
+            continue
+        if len(content) > 8 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="حجم الصورة أكبر من 8 ميجا.")
+        try:
+            import cloudinary.uploader
+            res = cloudinary.uploader.upload(
+                content, folder=f"tpm_forms/{tbl}", resource_type="image"
+            )
+            urls.append({"url": res.get("secure_url"), "public_id": res.get("public_id")})
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"فشل رفع الصورة: {e}")
+    if urls:
+        data["images"] = urls
+
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        _seed_machines(conn, is_pg)
+        model_no = _next_model_no(conn, is_pg, tbl)
+        data["model_no"] = model_no
+        extra = json.dumps(data, ensure_ascii=False)
+        c = conn.cursor()
+        sap = user.get("sap_id", "")
+
+        if tbl == "opl":
+            c.execute(
+                f"""INSERT INTO opl (title, body, category, machine_id, status, created_by, extra_json)
+                    VALUES ({ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+                (title, data.get("body", ""), data.get("category", ""),
+                 data.get("machine_id") or None, sap, extra),
+            )
+        elif tbl == "kaizen":
+            c.execute(
+                f"""INSERT INTO kaizen (title, before_text, after_text, benefit, machine_id, status, created_by, extra_json)
+                    VALUES ({ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+                (title, data.get("before_text", ""), data.get("after_text", ""),
+                 data.get("benefit", ""), data.get("machine_id") or None, sap, extra),
+            )
+        elif tbl == "why_why":
+            whys = (data.get("whys") or [""] * 5)[:5] + [""] * 5
+            c.execute(
+                f"""INSERT INTO why_why (title, why1, why2, why3, why4, why5, root_cause, countermeasure, machine_id, status, created_by, extra_json)
+                    VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+                (title, whys[0], whys[1], whys[2], whys[3], whys[4],
+                 data.get("root_cause", ""), data.get("countermeasure", ""),
+                 data.get("machine_id") or None, sap, extra),
+            )
+        elif tbl == "know_why":
+            c.execute(
+                f"""INSERT INTO know_why (title, purpose, consequence, how_to, frequency, machine_id, status, created_by, extra_json)
+                    VALUES ({ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+                (title, data.get("purpose", ""), data.get("consequence", ""),
+                 data.get("how_to", ""), data.get("frequency", ""),
+                 data.get("machine_id") or None, sap, extra),
+            )
+        elif tbl == "tags":
+            c.execute(
+                f"""INSERT INTO tags (tag_no, title, description, tag_type, location, machine_id, status, created_by, extra_json)
+                    VALUES ({ph},{ph},{ph},{ph},{ph},{ph},'open',{ph},{ph})""",
+                (model_no, title, data.get("description", ""), data.get("tag_type", ""),
+                 data.get("location", ""), data.get("machine_id") or None, sap, extra),
+            )
+        conn.commit()
+        c.execute(f"SELECT * FROM {tbl} ORDER BY id DESC LIMIT 1")
+        row = c.fetchone()
+        out = _row_to_dict(c, row)
+    finally:
+        conn.close()
+    return {"status": "success", "item": out}
+
+
+@router.get("/api/tpm-forms/{kind}")
+def list_forms(
+    kind: str,
+    status: str = "",
+    user: Dict = Depends(get_current_any),
+):
+    tbl = _ensure_kind(kind)
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        is_admin = _is_admin(user)
+        where, params = [], []
+        if not is_admin:
+            where.append(f"created_by = {ph}")
+            params.append(user.get("sap_id", ""))
+        if status:
+            where.append(f"status = {ph}")
+            params.append(status)
+        sql = f"SELECT * FROM {tbl}"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY id DESC LIMIT 300"
+        c.execute(sql, params)
+        rows = [_row_to_dict(c, r) for r in c.fetchall()]
+    finally:
+        conn.close()
+    return {"items": rows}
+
+
+@router.get("/api/tpm-forms/{kind}/{item_id}")
+def get_form(kind: str, item_id: int, user: Dict = Depends(get_current_any)):
+    tbl = _ensure_kind(kind)
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute(f"SELECT * FROM {tbl} WHERE id = {ph}", (item_id,))
+        row = c.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="النموذج غير موجود.")
+        item = _row_to_dict(c, row)
+        if not _is_admin(user) and item.get("created_by") != user.get("sap_id"):
+            raise HTTPException(status_code=403, detail="غير مسموح.")
+    finally:
+        conn.close()
+    return {"item": item}
+
+
+@router.post("/api/tpm-forms/{kind}/{item_id}/review")
+def review_form(
+    kind: str,
+    item_id: int,
+    action: str = Form(...),
+    note: str = Form(""),
+    admin: Dict = Depends(get_current_admin),
+):
+    tbl = _ensure_kind(kind)
+    if action not in ("approve", "reject"):
+        raise HTTPException(status_code=400, detail="إجراء غير معروف.")
+    new_status = "approved" if action == "approve" else "rejected"
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute(
+            f"""UPDATE {tbl} SET status = {ph}, review_note = {ph},
+                  reviewed_by = {ph}, reviewed_at = {ph} WHERE id = {ph}""",
+            (new_status, note.strip(), admin.get("sap_id", ""), cairo_now(), item_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "new_status": new_status}
+
+
+@router.post("/api/tpm-forms/tags/{item_id}/close")
+def close_tag(item_id: int, note: str = Form(""), user: Dict = Depends(get_current_any)):
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute("SELECT created_by FROM tags WHERE id = " + ph, (item_id,))
+        row = c.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="التاج غير موجود.")
+        if not _is_admin(user) and row[0] != user.get("sap_id"):
+            raise HTTPException(status_code=403, detail="غير مسموح.")
+        c.execute(
+            f"UPDATE tags SET status = 'closed', closed_at = {ph} WHERE id = {ph}",
+            (cairo_now(), item_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success"}
+
+
+@router.post("/api/tpm-machines/{machine_id}/status")
+def set_machine_status(
+    machine_id: int,
+    new_status: str = Form(...),
+    note: str = Form(""),
+    user: Dict = Depends(get_current_any),
+):
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute("SELECT status FROM machines WHERE id = " + ph, (machine_id,))
+        row = c.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="الماكينة غير موجودة.")
+        old = row[0]
+        c.execute(
+            f"UPDATE machines SET status = {ph} WHERE id = {ph}",
+            (new_status, machine_id),
+        )
+        c.execute(
+            f"""INSERT INTO machine_status_log (machine_id, old_status, new_status, note, changed_by, changed_at)
+                VALUES ({ph},{ph},{ph},{ph},{ph},{ph})""",
+            (machine_id, old, new_status, note.strip(), user.get("sap_id", ""), cairo_now()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success"}
+
+
+@router.post("/api/tpm-machines/{machine_id}/parts")
+def add_machine_part(
+    machine_id: int,
+    name: str = Form(...),
+    code: str = Form(""),
+    notes: str = Form(""),
+    admin: Dict = Depends(get_current_admin),
+):
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute(
+            f"INSERT INTO machine_parts (machine_id, code, name, notes) VALUES ({ph},{ph},{ph},{ph})",
+            (machine_id, code.strip(), name.strip(), notes.strip()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success"}
+
+
+@router.get("/api/tpm-machines/{machine_id}/parts")
+def list_machine_parts(machine_id: int, user: Dict = Depends(get_current_any)):
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute(
+            f"SELECT id, code, name, notes FROM machine_parts WHERE machine_id = {ph} ORDER BY id",
+            (machine_id,),
+        )
+        parts = [{"id": r[0], "code": r[1], "name": r[2], "notes": r[3]} for r in c.fetchall()]
+    finally:
+        conn.close()
+    return {"parts": parts}

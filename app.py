@@ -68,6 +68,8 @@ from session_routes import router as session_router, init_session_tables, issue_
 app.include_router(session_router)
 from media_usage_routes import router as media_usage_router
 app.include_router(media_usage_router)
+from tpm_forms_routes import router as tpm_forms_router
+app.include_router(tpm_forms_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 

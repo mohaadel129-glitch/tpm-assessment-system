@@ -241,7 +241,40 @@
 
         /* شريط تنقل سفلي للموبايل */
         #mobile-bottom-nav{ padding-bottom: env(safe-area-inset-bottom, 0px); }
-    </style>
+    
+        /* ============ طباعة نماذج إتقان (A4 عرضي) ============ */
+        @media print {
+            body.tpm-printing > *:not(#tpm-print-area) { display: none !important; }
+            body.tpm-printing #tpm-print-area, body.tpm-printing #tpm-print-area * { visibility: visible !important; }
+            body.tpm-printing #tpm-print-area { display: block !important; position: static !important; }
+            @page { size: A4 landscape; margin: 6mm; }
+            body.tpm-printing, html:has(body.tpm-printing) { background: #fff !important; }
+            body.tpm-printing::before, body.tpm-printing::after { display: none !important; }
+        }
+        #tpm-print-area { direction: rtl; font-family: 'Cairo', 'Tajawal', sans-serif; color: #111; background: #fff; }
+        #tpm-print-area .tp-head { display: flex; justify-content: space-between; align-items: center; border: 2px solid #111; border-bottom: none; padding: 6px 10px; }
+        #tpm-print-area .tp-brand { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+        #tpm-print-area .tp-brand img { width: 34px; height: 34px; border-radius: 8px; }
+        #tpm-print-area .tp-brand span { display: block; font-size: 10px; color: #444; }
+        #tpm-print-area .tp-title { font-size: 17px; font-weight: 800; }
+        #tpm-print-area .tp-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 2px solid #111; margin-bottom: -2px; }
+        #tpm-print-area .tp-table td { border: 1px solid #111; padding: 4px 6px; font-size: 11px; vertical-align: top; word-break: break-word; }
+        #tpm-print-area .tp-lbl { display: block; font-size: 9px; font-weight: 800; color: #b91c1c; margin-bottom: 2px; }
+        #tpm-print-area .tp-val { font-weight: 700; }
+        #tpm-print-area .tp-bigrow td { min-height: 130px; height: 130px; }
+        #tpm-print-area .tp-img { width: 33%; text-align: center; }
+        #tpm-print-area .tp-img img { max-width: 100%; max-height: 150px; object-fit: contain; }
+        #tpm-print-area .tp-content { width: 34%; white-space: pre-wrap; }
+        #tpm-print-area .tp-inner { width: 100%; border-collapse: collapse; }
+        #tpm-print-area .tp-inner td { border: none; border-top: 1px solid #999; padding: 3px 4px; font-size: 10px; }
+        #tpm-print-area .tp-inner tr:first-child td { border-top: none; }
+        #tpm-print-area .tp-note { font-size: 10px; font-weight: 700; border: 2px solid #111; border-top: none; padding: 4px 8px; }
+        #tpm-print-area .tp-matrix td { font-size: 10px; font-weight: 600; }
+        #tpm-print-area .tp-matrix tr:first-child td { font-weight: 800; background: #f1f5f9; }
+        #tpm-print-area .tp-w1 { width: 25%; }
+        #tpm-print-area .tp-w2 { width: 37%; }
+
+</style>
     <script>
         try { if (localStorage.getItem('tpm_dark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}
     </script>
@@ -479,32 +512,32 @@
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d1">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-scroll"/></svg></span>
                         <h3 class="font-bold text-slate-800 mt-2 mb-1">دروس النقطة الواحدة (OPL)</h3>
-                        <p class="text-xs text-slate-500 leading-relaxed">الفرد يجهّز درس OPL أونلاين، يتعرض بعد الاعتماد، ويتطبع على A4 بـQR يفتحه من مكان الماكينة.</p>
+                        <p class="text-xs text-slate-500 leading-relaxed">الفرد يجهّز درس OPL بتصنيفه (تحسين / معرفة / مشكلة) مع الشرح والصور، ويسجّل نتيجته الفعلية: المعلم والطالب وتقييم من 1 لـ4 — ويتطبع على A4 بالنموذج الموحد.</p>
                     </div>
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d2">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></span>
                         <h3 class="font-bold text-slate-800 mt-2 mb-1">كايزن</h3>
-                        <p class="text-xs text-slate-500 leading-relaxed">اقتراحات التحسين المستمر قبل وبعد والفايدة، بداشبورد لكل فرد وطباعة جاهزة.</p>
+                        <p class="text-xs text-slate-500 leading-relaxed">ورقة كايزن كاملة: المشكلة والفعل التصحيحي والتكاليف قبل وبعد، تأثير التحسين (P/Q/C/D/S/M)، تحليل بخمس «لماذا»، وصور قبل وبعد — وطباعة جاهزة على A4.</p>
                     </div>
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d3">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg></span>
                         <h3 class="font-bold text-slate-800 mt-2 mb-1">التاجات وتاج ماتريكس</h3>
-                        <p class="text-xs text-slate-500 leading-relaxed">فتح التاج ومتابعته حتى القفل، مع تاج ماتريكس شامل وطباعة لكل تاج.</p>
+                        <p class="text-xs text-slate-500 leading-relaxed">فتح التاج بنوعه (إنتاج / صيانة / 5S / سلامة) على الماكينة والجزء، متابعة الإجراء التصحيحي حتى الغلق، مع تاج ماتريكس شامل جاهز للطباعة.</p>
                     </div>
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d4">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg></span>
                         <h3 class="font-bold text-slate-800 mt-2 mb-1">الماكينات وأجزاؤها</h3>
-                        <p class="text-xs text-slate-500 leading-relaxed">تعريف الماكينات وأجزائها وربطها بالـOPL والكايزن والتاجات، ومتابعة حالة كل ماكينة.</p>
+                        <p class="text-xs text-slate-500 leading-relaxed">ماكينات مصانع فوم 1 وفوم 2 والتحضير معرفة مسبقًا، وحالة كل ماكينة (شغالة / في الصيانة / متوقفة) تتحدث لحظيًا مع سجل تغييرات كامل.</p>
                     </div>
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d5">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span>
                         <h3 class="font-bold text-slate-800 mt-2 mb-1">تحليل لماذا-لماذا</h3>
-                        <p class="text-xs text-slate-500 leading-relaxed">نموذج تحليل السبب الجذري بخمس «لماذا»، يتعبّأ أونلاين ويتربط بالماكينة ويتطبع A4.</p>
+                        <p class="text-xs text-slate-500 leading-relaxed">نموذج لماذا-لماذا: الظاهرة وخمس مراحل تحليل ونقاط التحسين، بفريق العمل والحلقة (A/B/C/D)، يتعبّأ أونلاين ويتطبع على A4 بالنموذج الموحد.</p>
                     </div>
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d6">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></span>
                         <h3 class="font-bold text-slate-800 mt-2 mb-1">اعرف لماذا</h3>
-                        <p class="text-xs text-slate-500 leading-relaxed">نموذج يشرح أهمية كل معيار ونقطة فحص ولماذا تُنفّذ — معرفة توصل لكل فرد.</p>
+                        <p class="text-xs text-slate-500 leading-relaxed">نموذج «أعرف لماذا» بأربعة أسئلة: نوع العيب، وما الذي يحدث إذا تُرك، والإجراء، ولماذا تحدث المشكلة — مع درس يُشرح للأفراد ويُقيَّم بمستويات من 1 لـ4.</p>
                     </div>
                     <div class="bg-white/80 backdrop-blur border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-blue-200 transition-all glow-card reveal d5">
                         <span class="text-2xl"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span>
@@ -724,6 +757,7 @@
             <div class="bg-white/95 backdrop-blur-sm p-2 rounded-2xl border border-slate-200/70 shadow-md shadow-slate-200/40 flex gap-1.5 overflow-x-auto no-scrollbar">
                 <button onclick="switchUserDashTab('exams')" data-user-tab="exams" class="user-dash-tab-btn user-dash-tab-active shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> الامتحانات</button>
                 <button onclick="openUserProfileView()" class="shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-idcard"/></svg> الصفحة الشخصية</button>
+                <button onclick="openTpmForms()" class="shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> النماذج</button>
                 <button onclick="openContentView('training')" class="feature-training-tab shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> التدريب</button>
                 <button onclick="openContentView('instructions')" class="feature-instructions-tab shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> التعليمات والخرائط</button>
                 <button onclick="openMySkillMatrix()" class="feature-skill-matrix shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> مصفوفة مهاراتي</button>
@@ -1094,6 +1128,9 @@
                     </div>
                     <button type="button" onclick="switchView('view-leaderboards')" class="feature-leaderboard w-full mt-2.5 hidden md:flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white transition-all">
                         <svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> لوحة الشرف
+                    </button>
+                    <button type="button" onclick="openTpmForms()" class="w-full mt-2.5 flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white transition-all">
+                        <svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> نماذج إتقان
                     </button>
                     <button type="button" id="sub-admin-change-pass-btn" onclick="subAdminChangePassword()" class="hidden w-full mt-2.5 flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all">
                         <svg class="ic" aria-hidden="true"><use href="#i-key"/></svg> تغيير كلمة مروري
@@ -2275,6 +2312,60 @@
     <div id="print-area" class="hidden p-8 bg-white text-black text-sm"></div>
 
     <!-- شريط تنقل سفلي للموبايل (يظهر بعد تسجيل الدخول فقط) -->
+
+        <!-- ============ نماذج إتقان التشغيلية (OPL / كايزن / لماذا-لماذا / اعرف لماذا / تاجات / ماكينات) ============ -->
+        <div id="view-tpm-forms" class="view-panel hidden space-y-5">
+            <div class="bg-white/95 backdrop-blur-sm p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h3 class="text-lg sm:text-xl font-bold text-slate-800 flex items-center gap-2"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> نماذج إتقان التشغيلية</h3>
+                    <button onclick="tpmBackToList()" id="tpm-back-btn" class="hidden text-xs font-bold text-blue-600 hover:underline">← رجوع للقائمة</button>
+                </div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar" id="tpm-kind-tabs">
+                    <button data-tpm-kind="opl" onclick="tpmSwitchKind('opl')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">دروس النقطة الواحدة OPL</button>
+                    <button data-tpm-kind="kaizen" onclick="tpmSwitchKind('kaizen')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">كايزن</button>
+                    <button data-tpm-kind="why_why" onclick="tpmSwitchKind('why_why')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">تحليل لماذا-لماذا</button>
+                    <button data-tpm-kind="know_why" onclick="tpmSwitchKind('know_why')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">اعرف لماذا</button>
+                    <button data-tpm-kind="tags" onclick="tpmSwitchKind('tags')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">التاجات</button>
+                    <button data-tpm-kind="machines" onclick="tpmSwitchKind('machines')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">الماكينات</button>
+                </div>
+            </div>
+            <div id="tpm-list-wrap" class="bg-white/95 backdrop-blur-sm p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h4 class="font-bold text-slate-700" id="tpm-list-title">النماذج</h4>
+                    <div class="flex gap-2">
+                        <button id="tpm-print-matrix-btn" onclick="tpmPrintTagMatrix()" class="hidden text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة التاج ماتريكس</button>
+                        <button id="tpm-new-btn" onclick="tpmShowForm()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white transition-all">+ نموذج جديد</button>
+                    </div>
+                </div>
+                <div id="tpm-items" class="space-y-3"></div>
+            </div>
+            <div id="tpm-form-wrap" class="hidden bg-white/95 backdrop-blur-sm p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
+                <h4 class="font-bold text-slate-800" id="tpm-form-title"></h4>
+                <div id="tpm-form-fields" class="space-y-4"></div>
+                <div class="flex gap-2 pt-2">
+                    <button onclick="tpmSubmitForm()" id="tpm-submit-btn" class="text-sm font-bold px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white transition-all">حفظ النموذج</button>
+                    <button onclick="tpmBackToList()" class="text-sm font-bold px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all">إلغاء</button>
+                </div>
+            </div>
+            <div id="tpm-detail-wrap" class="hidden bg-white/95 backdrop-blur-sm p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h4 class="font-bold text-slate-800" id="tpm-detail-title"></h4>
+                    <div class="flex gap-2 flex-wrap" id="tpm-detail-actions"></div>
+                </div>
+                <div id="tpm-detail-body" class="space-y-3"></div>
+                <div id="tpm-review-box" class="hidden border-t border-slate-100 pt-3 space-y-2">
+                    <p class="text-xs font-bold text-slate-500">مراجعة النموذج (للإدارة):</p>
+                    <input id="tpm-review-note" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5" placeholder="ملاحظة المراجعة (اختياري)">
+                    <div class="flex gap-2">
+                        <button onclick="tpmReview('approve')" class="text-xs font-bold px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-all">اعتماد</button>
+                        <button onclick="tpmReview('reject')" class="text-xs font-bold px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition-all">رفض</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- منطقة الطباعة (تظهر فقط عند الطباعة) -->
+        <div id="tpm-print-area" class="hidden"></div>
+
     <nav id="mobile-bottom-nav" class="hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-xl border-t border-white/10 no-print">
         <div id="mobile-bottom-nav-items" class="flex justify-around items-stretch px-1"></div>
     </nav>
@@ -4365,6 +4456,596 @@
             }
         }
         loadAndApplyFeatureFlags();
+
+        // ============ نماذج إتقان التشغيلية (TPM Forms) ============
+        let TPM_META = null;
+        let TPM_KIND = 'opl';
+        let TPM_ITEMS = [];
+        let TPM_DETAIL = null;
+        let TPM_BRANDING = null;
+
+        const TPM_KIND_NAMES = {
+            opl: 'دروس النقطة الواحدة OPL',
+            kaizen: 'كايزن',
+            why_why: 'تحليل لماذا-لماذا',
+            know_why: 'اعرف لماذا',
+            tags: 'التاجات',
+            machines: 'الماكينات',
+        };
+        const TPM_STATUS_NAMES = {
+            pending_review: ['قيد المراجعة', 'bg-amber-100 text-amber-700'],
+            approved: ['معتمد', 'bg-emerald-100 text-emerald-700'],
+            rejected: ['مرفوض', 'bg-rose-100 text-rose-700'],
+            open: ['مفتوح', 'bg-amber-100 text-amber-700'],
+            closed: ['مغلق', 'bg-emerald-100 text-emerald-700'],
+        };
+        const TPM_MACHINE_STATUS = {
+            running: ['شغالة', 'bg-emerald-100 text-emerald-700'],
+            maintenance: ['في الصيانة', 'bg-amber-100 text-amber-700'],
+            stopped: ['متوقفة', 'bg-rose-100 text-rose-700'],
+        };
+
+        function tpmEsc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+
+        async function openTpmForms() {
+            switchView('view-tpm-forms');
+            if (!TPM_META) {
+                const res = await apiFetch('/api/tpm-forms/meta');
+                if (res.ok) TPM_META = await res.json();
+            }
+            if (!TPM_BRANDING) {
+                try { TPM_BRANDING = await (await fetch('/api/tpm-forms/site-branding')).json(); } catch (e) { TPM_BRANDING = {platform: 'إتقان', suffix: 'TPM Hub'}; }
+            }
+            tpmSwitchKind(TPM_KIND);
+        }
+
+        function tpmSwitchKind(kind) {
+            TPM_KIND = kind;
+            TPM_DETAIL = null;
+            document.querySelectorAll('.tpm-kind-btn').forEach(b => {
+                const on = b.dataset.tpmKind === kind;
+                b.className = 'tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all ' +
+                    (on ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100');
+            });
+            document.getElementById('tpm-print-matrix-btn').classList.toggle('hidden', kind !== 'tags');
+            document.getElementById('tpm-new-btn').classList.toggle('hidden', kind === 'machines');
+            tpmBackToList();
+        }
+
+        function tpmBackToList() {
+            document.getElementById('tpm-form-wrap').classList.add('hidden');
+            document.getElementById('tpm-detail-wrap').classList.add('hidden');
+            document.getElementById('tpm-list-wrap').classList.remove('hidden');
+            document.getElementById('tpm-back-btn').classList.add('hidden');
+            if (TPM_KIND === 'machines') { tpmRenderMachines(); } else { tpmLoadList(); }
+        }
+
+        async function tpmLoadList() {
+            document.getElementById('tpm-list-title').innerText = TPM_KIND_NAMES[TPM_KIND];
+            const box = document.getElementById('tpm-items');
+            box.innerHTML = '<p class="text-xs text-slate-400">جارِ التحميل...</p>';
+            const res = await apiFetch(`/api/tpm-forms/${TPM_KIND}`);
+            if (!res.ok) { box.innerHTML = '<p class="text-xs text-rose-500">فشل التحميل.</p>'; return; }
+            TPM_ITEMS = (await res.json()).items || [];
+            if (!TPM_ITEMS.length) { box.innerHTML = '<p class="text-xs text-slate-400">لا توجد نماذج بعد — ابدأ بإضافة نموذج جديد.</p>'; return; }
+            box.innerHTML = TPM_ITEMS.map(it => {
+                const st = TPM_STATUS_NAMES[it.status] || [it.status, 'bg-slate-100 text-slate-600'];
+                const no = (it.extra && it.extra.model_no) || it.tag_no || ('#' + it.id);
+                return `<div class="border border-slate-100 rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-blue-200 hover:shadow-md transition-all cursor-pointer" onclick="tpmShowDetail(${it.id})">
+                    <div class="min-w-0">
+                        <p class="font-bold text-slate-800 text-sm truncate">${tpmEsc(it.title)}</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">${tpmEsc(no)} · ${tpmEsc(it.created_by || '')} · ${tpmEsc((it.created_at || '').slice(0, 10))}</p>
+                    </div>
+                    <span class="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full ${st[1]}">${st[0]}</span>
+                </div>`;
+            }).join('');
+        }
+
+        // ---------- بناء النماذج ----------
+        function tpmInput(label, key, type = 'text', opts = {}) {
+            const base = 'w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 focus:border-blue-400 outline-none transition-all';
+            let inner = '';
+            if (type === 'textarea') {
+                inner = `<textarea id="tpmf-${key}" rows="${opts.rows || 3}" class="${base}" placeholder="${opts.ph || ''}"></textarea>`;
+            } else if (type === 'select') {
+                inner = `<select id="tpmf-${key}" class="${base}">${(opts.options || []).map(o => `<option value="${tpmEsc(o)}">${tpmEsc(o)}</option>`).join('')}</select>`;
+            } else if (type === 'people') {
+                inner = `<input id="tpmf-${key}" list="tpm-people-list" class="${base}" placeholder="${opts.ph || ''}">`;
+            } else {
+                inner = `<input id="tpmf-${key}" type="${type}" class="${base}" placeholder="${opts.ph || ''}" ${opts.readonly ? 'readonly' : ''} value="${opts.value || ''}">`;
+            }
+            return `<label class="block space-y-1 ${opts.span ? 'sm:col-span-' + opts.span : ''}">
+                <span class="text-[11px] font-bold text-slate-500">${label}</span>${inner}</label>`;
+        }
+
+        function tpmVal(key) {
+            const el = document.getElementById('tpmf-' + key);
+            return el ? el.value.trim() : '';
+        }
+
+        function tpmPersonDept(name) {
+            if (!TPM_META) return '';
+            const p = (TPM_META.people || []).find(x => x.name === name);
+            return p ? (p.department || '') : '';
+        }
+
+        function tpmFactoryMachineFields() {
+            return `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                ${tpmInput('المصنع', 'factory', 'select', {options: TPM_META.factories})}
+                <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">الماكينة</span>
+                    <select id="tpmf-machine" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5"></select></label>
+            </div>`;
+        }
+        function tpmBindFactoryMachine() {
+            const f = document.getElementById('tpmf-factory');
+            const m = document.getElementById('tpmf-machine');
+            if (!f || !m) return;
+            const fill = () => {
+                const list = (TPM_META.factory_machines || {})[f.value] || [];
+                m.innerHTML = list.map(x => `<option>${tpmEsc(x)}</option>`).join('');
+            };
+            f.onchange = fill; fill();
+        }
+
+        function tpmEvalLegend() {
+            return `<div class="bg-blue-50/70 border border-blue-100 rounded-2xl p-3 text-[11px] text-slate-600 leading-relaxed">
+                <b>مستويات التقييم:</b> 1: فهم العمل ولا يستطيع أن يؤديه · 2: يستطيع أن يؤدي العمل إلى حد ما · 3: يستطيع تأدية العمل بثقة · 4: لديه القدرة على تعليم الآخرين</div>`;
+        }
+
+        function tpmTeacherFrames(prefix, n) {
+            let h = '';
+            for (let i = 0; i < n; i++) {
+                h += `<div class="border border-slate-100 rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    ${tpmInput('التاريخ', `${prefix}${i}_date`, 'date')}
+                    ${tpmInput(prefix === 'les' ? 'من شرح' : 'المعلم', `${prefix}${i}_a`, 'people')}
+                    ${tpmInput(prefix === 'les' ? 'لمن شرح' : 'الطالب', `${prefix}${i}_b`, 'people')}
+                    ${tpmInput('التقييم', `${prefix}${i}_ev`, 'select', {options: ['', '1', '2', '3', '4']})}
+                </div>`;
+            }
+            return h;
+        }
+
+        function tpmShowForm() {
+            document.getElementById('tpm-list-wrap').classList.add('hidden');
+            document.getElementById('tpm-detail-wrap').classList.add('hidden');
+            document.getElementById('tpm-form-wrap').classList.remove('hidden');
+            document.getElementById('tpm-back-btn').classList.remove('hidden');
+            document.getElementById('tpm-form-title').innerText = 'نموذج جديد: ' + TPM_KIND_NAMES[TPM_KIND];
+            const me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : {};
+            let h = '<datalist id="tpm-people-list">' + (TPM_META.people || []).map(p => `<option value="${tpmEsc(p.name)}">`).join('') + '</datalist>';
+            const today = new Date().toISOString().slice(0, 10);
+
+            if (TPM_KIND === 'opl') {
+                h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('القائم بإعداد النموذج', 'issuer', 'people', {value: me.name || ''})}
+                    ${tpmInput('التاريخ', 'date', 'date', {value: today})}
+                    ${tpmInput('التصنيف', 'category', 'select', {options: TPM_META.opl_classes})}
+                </div>
+                ${tpmFactoryMachineFields()}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    ${tpmInput('موضوع الدرس', 'title')}
+                    ${tpmInput('الفريق', 'team', 'select', {options: TPM_META.teams})}
+                </div>
+                ${tpmInput('الشرح', 'body', 'textarea', {rows: 5})}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">صورة 1</span><input id="tpmf-img1" type="file" accept="image/*" class="w-full text-xs"></label>
+                    <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">صورة 2</span><input id="tpmf-img2" type="file" accept="image/*" class="w-full text-xs"></label>
+                </div>
+                <p class="text-xs font-bold text-slate-500">النتيجة الفعلية (المعلم / الطالب / التقييم):</p>
+                ${tpmTeacherFrames('tch', 4)}
+                ${tpmEvalLegend()}`;
+            } else if (TPM_KIND === 'kaizen') {
+                h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('صاحب الفكرة', 'owner', 'people', {value: me.name || ''})}
+                    ${tpmInput('التاريخ', 'date', 'date', {value: today})}
+                    ${tpmInput('الإدارة', 'department')}
+                </div>
+                ${tpmInput('موضوع التحسين (Kaizen Theme)', 'title')}
+                ${tpmInput('فكرة التحسين (KAIZEN Idea)', 'idea', 'textarea', {rows: 3})}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    ${tpmInput('المشكلة / الوضع الحالي', 'before_text', 'textarea', {rows: 3})}
+                    ${tpmInput('الفعل التصحيحي المتخذ', 'after_text', 'textarea', {rows: 3})}
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    ${tpmInput('التكلفة المباشرة قبل كايزن', 'cost_before')}
+                    ${tpmInput('تكلفة التنفيذ (المقترح)', 'cost_impl')}
+                    ${tpmInput('التكلفة المباشرة بعد كايزن', 'cost_after')}
+                    ${tpmInput('الفايدة', 'benefit')}
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    ${tpmInput('تاريخ البدء', 'start_date', 'date')}
+                    ${tpmInput('تاريخ الانتهاء', 'end_date', 'date')}
+                </div>
+                <div class="space-y-2">
+                    <p class="text-xs font-bold text-slate-500">تأثير التحسين (اختر المجالات):</p>
+                    <div class="flex flex-wrap gap-2">${['P إنتاجية', 'Q جودة', 'C تكلفة', 'D نقل وتداول', 'S أمان', 'M روح معنوية'].map(x => {
+                        const k = x.slice(0, 1);
+                        return `<label class="flex items-center gap-1.5 text-xs font-bold text-slate-600 border border-slate-200 rounded-xl px-3 py-2 cursor-pointer"><input type="checkbox" id="tpmf-eff_${k}" class="w-4 h-4 text-blue-600">${x}</label>`;
+                    }).join('')}</div>
+                </div>
+                <p class="text-xs font-bold text-slate-500">التحليل (لماذا؟):</p>
+                <div class="space-y-2">${[1,2,3,4,5].map(i => tpmInput('لماذا ' + i + '؟', 'why' + i)).join('')}</div>
+                ${tpmInput('السبب الجذري', 'root_cause', 'textarea', {rows: 2})}
+                <p class="text-xs font-bold text-slate-500">فريق العمل:</p>
+                <div class="space-y-2">${[0,1,2,3,4].map(i => `<div class="grid grid-cols-2 gap-3">${tpmInput('الاسم ' + (i+1), 'team' + i + '_name', 'people')}${tpmInput('الوظيفة ' + (i+1), 'team' + i + '_job')}</div>`).join('')}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">صورة قبل التعديل</span><input id="tpmf-img1" type="file" accept="image/*" class="w-full text-xs"></label>
+                    <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">صورة بعد التعديل</span><input id="tpmf-img2" type="file" accept="image/*" class="w-full text-xs"></label>
+                </div>`;
+            } else if (TPM_KIND === 'why_why') {
+                h += `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    ${tpmInput('التاريخ', 'date', 'date', {value: today})}
+                    ${tpmInput('اليوم', 'day')}
+                    ${tpmInput('فريق العمل', 'team', 'select', {options: ['الصيانة الذاتية', 'الصيانة المخططة', 'التحسين المستمر', 'التدريب والتعليم']})}
+                    ${tpmInput('الحلقة', 'circle', 'select', {options: ['A', 'B', 'C', 'D']})}
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('القائم بالإصدار', 'issuer', 'people', {value: me.name || ''})}
+                    ${tpmInput('الوظيفة', 'job_title')}
+                    ${tpmInput('الإدارة', 'department')}
+                </div>
+                ${tpmInput('الظاهرة', 'title', 'textarea', {rows: 2})}
+                <p class="text-xs font-bold text-slate-500">الوصف التحليلي:</p>
+                <div class="space-y-2">${[1,2,3,4,5].map(i => tpmInput('لماذا ' + i + '؟', 'why' + i)).join('')}</div>
+                ${tpmInput('نقاط التحسين', 'countermeasure', 'textarea', {rows: 2})}`;
+            } else if (TPM_KIND === 'know_why') {
+                h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('القائم بإصدار النموذج', 'issuer', 'people', {value: me.name || ''})}
+                    ${tpmInput('تاريخ تحرير النموذج', 'date', 'date', {value: today})}
+                    ${tpmInput('رئيس النشاط', 'activity_head', 'people')}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    ${tpmInput('ما نوع هذا العيب؟', 'title', 'textarea', {rows: 3})}
+                    ${tpmInput('ما الذي يحدث إذا تركته كما هو؟', 'purpose', 'textarea', {rows: 3})}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    ${tpmInput('ما الإجراء الذي ستتخده لعلاجه؟', 'how_to', 'textarea', {rows: 3})}
+                    ${tpmInput('لماذا تحدث هذه المشكلة؟', 'consequence', 'textarea', {rows: 3})}
+                </div>
+                <p class="text-xs font-bold text-slate-500">الدرس (شرح المعيار للأفراد):</p>
+                ${tpmTeacherFrames('les', 4)}
+                ${tpmEvalLegend()}`;
+            } else if (TPM_KIND === 'tags') {
+                h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('التاريخ', 'date', 'date', {value: today})}
+                    ${tpmInput('نوع التاج', 'tag_type', 'select', {options: TPM_META.tag_types})}
+                    ${tpmInput('الوردية', 'shift', 'select', {options: TPM_META.shifts})}
+                </div>
+                ${tpmFactoryMachineFields()}
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('رقم الجزء', 'part_number')}
+                    ${tpmInput('اسم الجزء', 'part_name')}
+                    ${tpmInput('الموقع', 'location')}
+                </div>
+                ${tpmInput('المشكلة', 'title', 'textarea', {rows: 2})}
+                ${tpmInput('الإجراء التصحيحي', 'description', 'textarea', {rows: 2})}
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('المشغل', 'operator', 'people')}
+                    ${tpmInput('المفتش', 'inspector', 'people')}
+                    ${tpmInput('المنفذ', 'executor', 'people')}
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    ${tpmInput('وقت فتح التاج', 'open_time', 'time')}
+                    ${tpmInput('وقت غلق التاج', 'close_time', 'time')}
+                    ${tpmInput('المدة الزمنية', 'duration')}
+                    ${tpmInput('سبب التأخير', 'delay_reason', 'select', {options: [''].concat(TPM_META.delay_reasons)})}
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    ${tpmInput('نوع الظاهرة', 'phenomenon_type')}
+                    ${tpmInput('الفاقد', 'loss')}
+                </div>`;
+            }
+            document.getElementById('tpm-form-fields').innerHTML = h;
+            tpmBindFactoryMachine();
+        }
+
+        async function tpmSubmitForm() {
+            const btn = document.getElementById('tpm-submit-btn');
+            btn.disabled = true;
+            try {
+                const data = {};
+                document.querySelectorAll('#tpm-form-fields [id^="tpmf-"]').forEach(el => {
+                    const k = el.id.slice(5);
+                    if (el.type === 'checkbox') data[k] = el.checked;
+                    else if (el.type !== 'file') data[k] = el.value.trim();
+                });
+                const fd = new FormData();
+                let title = data.title || '';
+                const payload = { ...data };
+                delete payload.title;
+                if (TPM_KIND === 'opl') {
+                    payload.body = data.body || ''; payload.category = data.category || '';
+                    payload.teachers = [0,1,2,3].map(i => ({date: data['tch'+i+'_date'], teacher: data['tch'+i+'_a'], student: data['tch'+i+'_b'], eval: data['tch'+i+'_ev']}));
+                    payload.machine_name = tpmVal('machine');
+                } else if (TPM_KIND === 'kaizen') {
+                    payload.before_text = data.before_text || ''; payload.after_text = data.after_text || ''; payload.benefit = data.benefit || '';
+                    payload.whys = [1,2,3,4,5].map(i => data['why'+i] || '');
+                    payload.effects = ['P','Q','C','D','S','M'].filter(k => data['eff_'+k]);
+                    payload.team_members = [0,1,2,3,4].map(i => ({name: data['team'+i+'_name'], job: data['team'+i+'_job']})).filter(m => m.name);
+                } else if (TPM_KIND === 'why_why') {
+                    payload.whys = [1,2,3,4,5].map(i => data['why'+i] || '');
+                } else if (TPM_KIND === 'know_why') {
+                    payload.purpose = data.purpose || ''; payload.how_to = data.how_to || ''; payload.consequence = data.consequence || '';
+                    payload.lessons = [0,1,2,3].map(i => ({date: data['les'+i+'_date'], from: data['les'+i+'_a'], to: data['les'+i+'_b'], eval: data['les'+i+'_ev']}));
+                } else if (TPM_KIND === 'tags') {
+                    payload.description = data.description || ''; payload.tag_type = data.tag_type || '';
+                    payload.machine_name = tpmVal('machine');
+                }
+                fd.append('title', title);
+                fd.append('payload', JSON.stringify(payload));
+                const img1 = document.getElementById('tpmf-img1'), img2 = document.getElementById('tpmf-img2');
+                if (img1 && img1.files[0]) fd.append('image1', img1.files[0]);
+                if (img2 && img2.files[0]) fd.append('image2', img2.files[0]);
+                const res = await apiFetch(`/api/tpm-forms/${TPM_KIND}`, { method: 'POST', body: fd });
+                const out = await res.json().catch(() => ({}));
+                if (!res.ok) { alert(out.detail || 'فشل حفظ النموذج.'); return; }
+                tpmBackToList();
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ---------- التفاصيل والمراجعة ----------
+        async function tpmShowDetail(id) {
+            const res = await apiFetch(`/api/tpm-forms/${TPM_KIND}/${id}`);
+            if (!res.ok) return;
+            TPM_DETAIL = (await res.json()).item;
+            const it = TPM_DETAIL;
+            const ex = it.extra || {};
+            document.getElementById('tpm-list-wrap').classList.add('hidden');
+            document.getElementById('tpm-form-wrap').classList.add('hidden');
+            document.getElementById('tpm-detail-wrap').classList.remove('hidden');
+            document.getElementById('tpm-back-btn').classList.remove('hidden');
+            const st = TPM_STATUS_NAMES[it.status] || [it.status, 'bg-slate-100 text-slate-600'];
+            document.getElementById('tpm-detail-title').innerHTML = `${tpmEsc(it.title)} <span class="text-[10px] font-bold px-2.5 py-1 rounded-full ${st[1]}">${st[0]}</span>`;
+            const rows = Object.entries(ex).filter(([k, v]) => v && !['images', 'teachers', 'lessons', 'team_members', 'whys'].includes(k) && typeof v !== 'object')
+                .map(([k, v]) => `<div class="flex justify-between gap-3 text-xs border-b border-slate-50 pb-1.5"><span class="text-slate-400 font-bold">${tpmEsc(TPM_FIELD_AR[k] || k)}</span><span class="text-slate-700 font-semibold text-left">${tpmEsc(v)}</span></div>`).join('');
+            const imgs = (ex.images || []).map(im => `<img src="${tpmEsc(im.url)}" class="w-full rounded-2xl border border-slate-100">`).join('');
+            let extraSections = '';
+            if (Array.isArray(ex.whys) && ex.whys.some(w => w)) {
+                extraSections += `<div class="space-y-1 pt-2"><p class="text-[11px] font-bold text-slate-500">التحليل:</p>` +
+                    ex.whys.map((w, i) => w ? `<p class="text-xs text-slate-700"><b>لماذا ${i+1}:</b> ${tpmEsc(w)}</p>` : '').join('') + '</div>';
+            }
+            const frameRows = (arr, a, b) => (arr || []).filter(t => t[a] || t[b]).map(t => `<tr class="text-xs"><td class="border border-slate-100 px-2 py-1">${tpmEsc(t.date || '')}</td><td class="border border-slate-100 px-2 py-1">${tpmEsc(t[a] || '')}</td><td class="border border-slate-100 px-2 py-1">${tpmEsc(t[b] || '')}</td><td class="border border-slate-100 px-2 py-1">${tpmEsc(t.eval || '')}</td></tr>`).join('');
+            if (Array.isArray(ex.teachers) && ex.teachers.some(t => t.teacher || t.student)) {
+                extraSections += `<div class="pt-2"><p class="text-[11px] font-bold text-slate-500 mb-1">النتيجة الفعلية:</p><table class="w-full text-right"><tr class="text-[10px] text-slate-400"><td class="border border-slate-100 px-2 py-1">التاريخ</td><td class="border border-slate-100 px-2 py-1">المعلم</td><td class="border border-slate-100 px-2 py-1">الطالب</td><td class="border border-slate-100 px-2 py-1">التقييم</td></tr>${frameRows(ex.teachers, 'teacher', 'student')}</table></div>`;
+            }
+            if (Array.isArray(ex.lessons) && ex.lessons.some(t => t.from || t.to)) {
+                extraSections += `<div class="pt-2"><p class="text-[11px] font-bold text-slate-500 mb-1">الدرس:</p><table class="w-full text-right"><tr class="text-[10px] text-slate-400"><td class="border border-slate-100 px-2 py-1">التاريخ</td><td class="border border-slate-100 px-2 py-1">من شرح</td><td class="border border-slate-100 px-2 py-1">لمن شرح</td><td class="border border-slate-100 px-2 py-1">التقييم</td></tr>${frameRows(ex.lessons, 'from', 'to')}</table></div>`;
+            }
+            if (Array.isArray(ex.team_members) && ex.team_members.length) {
+                extraSections += `<p class="text-xs text-slate-700 pt-1"><b>فريق العمل:</b> ${ex.team_members.map(m => tpmEsc(m.name) + (m.job ? ' (' + tpmEsc(m.job) + ')' : '')).join('، ')}</p>`;
+            }
+            document.getElementById('tpm-detail-body').innerHTML = rows + extraSections +
+                (imgs ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">${imgs}</div>` : '') +
+                (it.review_note ? `<p class="text-[11px] text-slate-400">ملاحظة المراجعة: ${tpmEsc(it.review_note)}</p>` : '');
+            const isAdmin = currentUser && (currentUser.accountType === 'admin' || currentUser.accountType === 'super_admin' || currentUser.role === 'super_admin');
+            let acts = `<button onclick="tpmPrintDetail()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة</button>`;
+            if (TPM_KIND === 'tags' && it.status === 'open') {
+                acts += `<button onclick="tpmCloseTag(${it.id})" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-all">غلق التاج</button>`;
+            }
+            document.getElementById('tpm-detail-actions').innerHTML = acts;
+            document.getElementById('tpm-review-box').classList.toggle('hidden', !(isAdmin && it.status === 'pending_review'));
+        }
+
+        const TPM_FIELD_AR = {
+            model_no: 'رقم النموذج', issuer: 'القائم بالإعداد', date: 'التاريخ', category: 'التصنيف',
+            factory: 'المصنع', machine: 'الماكينة', machine_name: 'الماكينة', team: 'الفريق', body: 'الشرح',
+            owner: 'صاحب الفكرة', department: 'الإدارة', idea: 'فكرة التحسين', before_text: 'المشكلة / الوضع الحالي',
+            after_text: 'الفعل التصحيحي المتخذ', cost_before: 'التكلفة قبل', cost_impl: 'تكلفة التنفيذ',
+            cost_after: 'التكلفة بعد', benefit: 'الفايدة', start_date: 'تاريخ البدء', end_date: 'تاريخ الانتهاء',
+            root_cause: 'السبب الجذري', day: 'اليوم', circle: 'الحلقة', job_title: 'الوظيفة',
+            countermeasure: 'نقاط التحسين', activity_head: 'رئيس النشاط', purpose: 'ما الذي يحدث إذا تركته',
+            how_to: 'الإجراء المتخذ', consequence: 'لماذا تحدث المشكلة', tag_type: 'نوع التاج', shift: 'الوردية',
+            part_number: 'رقم الجزء', part_name: 'اسم الجزء', location: 'الموقع', description: 'الإجراء التصحيحي',
+            operator: 'المشغل', inspector: 'المفتش', executor: 'المنفذ', open_time: 'وقت الفتح',
+            close_time: 'وقت الغلق', duration: 'المدة', delay_reason: 'سبب التأخير',
+            phenomenon_type: 'نوع الظاهرة', loss: 'الفاقد', why1: 'لماذا 1', why2: 'لماذا 2', why3: 'لماذا 3',
+            why4: 'لماذا 4', why5: 'لماذا 5',
+        };
+
+        async function tpmReview(action) {
+            const fd = new FormData();
+            fd.append('action', action);
+            fd.append('note', document.getElementById('tpm-review-note').value.trim());
+            const res = await apiFetch(`/api/tpm-forms/${TPM_KIND}/${TPM_DETAIL.id}/review`, { method: 'POST', body: fd });
+            if (res.ok) tpmShowDetail(TPM_DETAIL.id);
+        }
+
+        async function tpmCloseTag(id) {
+            const res = await apiFetch(`/api/tpm-forms/tags/${id}/close`, { method: 'POST', body: new FormData() });
+            if (res.ok) tpmShowDetail(id);
+        }
+
+        // ---------- الماكينات ----------
+        function tpmRenderMachines() {
+            document.getElementById('tpm-list-title').innerText = 'الماكينات وحالتها';
+            const box = document.getElementById('tpm-items');
+            const byFactory = {};
+            (TPM_META.machines || []).forEach(m => { (byFactory[m.area] = byFactory[m.area] || []).push(m); });
+            box.innerHTML = Object.entries(byFactory).map(([factory, list]) => `
+                <div class="space-y-2">
+                    <p class="font-bold text-slate-700 text-sm">${tpmEsc(factory)}</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${list.map(m => {
+                        const st = TPM_MACHINE_STATUS[m.status] || [m.status, 'bg-slate-100 text-slate-600'];
+                        return `<div class="border border-slate-100 rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-slate-800 text-xs">${tpmEsc(m.name)}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${st[1]}">${st[0]}</span>
+                            </div>
+                            <select onchange="tpmSetMachineStatus(${m.id}, this.value)" class="w-full text-[11px] border border-slate-200 rounded-lg px-2 py-1.5">
+                                <option value="">تغيير الحالة...</option>
+                                <option value="running">شغالة</option>
+                                <option value="maintenance">في الصيانة</option>
+                                <option value="stopped">متوقفة</option>
+                            </select>
+                        </div>`;
+                    }).join('')}</div>
+                </div>`).join('') || '<p class="text-xs text-slate-400">لا توجد ماكينات.</p>';
+        }
+
+        async function tpmSetMachineStatus(id, status) {
+            if (!status) return;
+            const fd = new FormData();
+            fd.append('new_status', status);
+            const res = await apiFetch(`/api/tpm-machines/${id}/status`, { method: 'POST', body: fd });
+            if (res.ok) {
+                const m = (TPM_META.machines || []).find(x => x.id === id);
+                if (m) m.status = status;
+                tpmRenderMachines();
+            }
+        }
+
+        // ---------- الطباعة ----------
+        function tpmPrintHead(title) {
+            const b = TPM_BRANDING || {platform: 'إتقان', suffix: 'TPM Hub'};
+            return `<div class="tp-head">
+                <div class="tp-brand"><img src="/api/public/site-image/site-icon-192" onerror="this.style.display='none'"><div><b>${tpmEsc(b.platform)} — ${tpmEsc(b.suffix)}</b>${b.factory ? `<span>${tpmEsc(b.factory)}</span>` : ''}</div></div>
+                <div class="tp-title">${tpmEsc(title)}</div>
+                <div class="tp-brand"><b>TPM</b></div>
+            </div>`;
+        }
+
+        function tpmCell(label, value, cls = '') {
+            return `<td class="${cls}"><span class="tp-lbl">${label}</span><span class="tp-val">${tpmEsc(value || '')}</span></td>`;
+        }
+
+        function tpmBuildPrintHtml() {
+            const it = TPM_DETAIL, ex = it.extra || {};
+            const no = ex.model_no || it.tag_no || ('#' + it.id);
+            if (TPM_KIND === 'opl') {
+                const tchs = ex.teachers || [];
+                const imgs = ex.images || [];
+                return `${tpmPrintHead('one point lesson — درس النقطة الواحدة')}
+                <table class="tp-table">
+                    <tr>${tpmCell('NO:', no)}${tpmCell('classification / التصنيف', ex.category)}${tpmCell('prepared by / القائم بالإعداد', ex.issuer)}${tpmCell('Management', '')}${tpmCell('production Manager', '')}${tpmCell('General Manager', '')}</tr>
+                    <tr>${tpmCell('موضوع الدرس', it.title, 'tp-w2')}${tpmCell('OPL team / الفريق', ex.team)}${tpmCell('الإدارة', tpmPersonDept(ex.issuer))}</tr>
+                    <tr>${tpmCell('اسم الماكينة', ex.machine_name || ex.machine)}${tpmCell('المصنع', ex.factory)}${tpmCell('Date of preparation / التاريخ', ex.date)}</tr>
+                </table>
+                <table class="tp-table tp-bigrow"><tr>
+                    <td class="tp-img">${imgs[0] ? `<img src="${tpmEsc(imgs[0].url)}">` : ''}</td>
+                    <td class="tp-img">${imgs[1] ? `<img src="${tpmEsc(imgs[1].url)}">` : ''}</td>
+                    <td class="tp-content"><span class="tp-lbl">الشرح</span>${tpmEsc(ex.body)}</td>
+                </tr></table>
+                <table class="tp-table"><tr><td class="tp-lbl">Actual Result</td>${tchs.map((t, i) => `<td><table class="tp-inner">
+                    <tr><td><span class="tp-lbl">التاريخ</span>${tpmEsc(t.date)}</td></tr>
+                    <tr><td><span class="tp-lbl">المدرس</span>${tpmEsc(t.teacher)}</td></tr>
+                    <tr><td><span class="tp-lbl">الطالب</span>${tpmEsc(t.student)}</td></tr>
+                    <tr><td><span class="tp-lbl">الدرجة</span>${tpmEsc(t.eval)}</td></tr>
+                </table></td>`).join('')}</tr></table>
+                <p class="tp-note">1: فهم العمل ولا يستطيع أن يؤديه · 2: يستطيع أن يؤدي العمل إلى حد ما · 3: يستطيع تأدية العمل بثقة · 4: لديه القدرة على تعليم الآخرين</p>`;
+            }
+            if (TPM_KIND === 'kaizen') {
+                const imgs = ex.images || [];
+                const effNames = {P: 'الإنتاجية', Q: 'الجودة', C: 'التكلفة', D: 'نقل وتداول', S: 'الأمان', M: 'الروح المعنوية'};
+                const effs = ex.effects || [];
+                return `${tpmPrintHead('KAIZEN SHEET (NEW) — ورقة كايزن')}
+                <table class="tp-table">
+                    <tr>${tpmCell('التاريخ', ex.date)}${tpmCell('قسم', ex.department)}${tpmCell('K. No.', no)}${tpmCell('النشاط (Activity)', 'KAIZEN Idea Sheet (صورة صاحب الفكرة)')}${tpmCell('الاسم', ex.owner)}</tr>
+                    <tr>${tpmCell('موضوع التحسين Kaizen Theme', it.title, 'tp-w2')}${tpmCell('فكرة التحسين KAIZEN Idea', ex.idea, 'tp-w2')}${tpmCell('فريق العمل Team Work', (ex.team_members || []).map(m => m.name).filter(Boolean).join('، '))}</tr>
+                    <tr>${tpmCell('المشكلة / الوضع الحالي', ex.before_text, 'tp-w2')}${tpmCell('الفعل التصحيحي المتخذ', ex.after_text, 'tp-w2')}${tpmCell('تكلفة التنفيذ (المقترح)', ex.cost_impl)}</tr>
+                    <tr>${tpmCell('التكلفة المباشرة قبل', ex.cost_before)}${tpmCell('التكلفة بعد', ex.cost_after)}${tpmCell('الفايدة', ex.benefit)}${tpmCell('تاريخ البدء', ex.start_date)}${tpmCell('تاريخ الانتهاء', ex.end_date)}</tr>
+                </table>
+                <table class="tp-table"><tr>
+                    <td class="tp-w1"><span class="tp-lbl">تأثير التحسين (Improvement Effect)</span><table class="tp-inner">${Object.entries(effNames).map(([k, v]) => `<tr><td>${effs.includes(k) ? '✔' : '✘'} <b>${k}</b> — ${v}</td></tr>`).join('')}</table></td>
+                    <td class="tp-w2"><span class="tp-lbl">التحليل (Analysis)</span><table class="tp-inner">${(ex.whys || []).map((w, i) => `<tr><td><span class="tp-lbl">WHY ${i+1}؟</span>${tpmEsc(w)}</td></tr>`).join('')}<tr><td><span class="tp-lbl">السبب الجذري Root Cause</span>${tpmEsc(ex.root_cause)}</td></tr></table></td>
+                </tr></table>
+                <table class="tp-table tp-bigrow"><tr>
+                    <td class="tp-img"><span class="tp-lbl">صورة قبل التعديل</span>${imgs[0] ? `<img src="${tpmEsc(imgs[0].url)}">` : ''}</td>
+                    <td class="tp-img"><span class="tp-lbl">صورة بعد التعديل</span>${imgs[1] ? `<img src="${tpmEsc(imgs[1].url)}">` : ''}</td>
+                </tr></table>
+                <table class="tp-table"><tr>
+                    <td><span class="tp-lbl">فريق العمل Team Work</span><table class="tp-inner"><tr><td>الاسم</td><td>الوظيفة</td></tr>${(ex.team_members || []).map(m => `<tr><td>${tpmEsc(m.name)}</td><td>${tpmEsc(m.job)}</td></tr>`).join('')}</table></td>
+                    <td><span class="tp-lbl">مراجعة Reviewed By</span><br>${tpmEsc(it.reviewed_by || '')}</td>
+                    <td><span class="tp-lbl">يعتمد Approved By</span><br>${it.status === 'approved' ? tpmEsc(it.reviewed_by || '') : ''}</td>
+                </tr></table>`;
+            }
+            if (TPM_KIND === 'know_why') {
+                const les = ex.lessons || [];
+                return `${tpmPrintHead('نموذج أعرف لماذا')}
+                <table class="tp-table"><tr>
+                    ${tpmCell('القائم بإصدار النموذج', ex.issuer)}${tpmCell('تاريخ تحرير النموذج', ex.date)}${tpmCell('رئيس النشاط', ex.activity_head)}${tpmCell('مدير الإدارة', '')}${tpmCell('رقم النموذج', no)}
+                </tr></table>
+                <table class="tp-table tp-bigrow"><tr>
+                    <td><span class="tp-lbl">ما نوع هذا العيب؟</span>${tpmEsc(it.title)}</td>
+                    <td><span class="tp-lbl">ما الذي يحدث إذا تركته كما هو؟</span>${tpmEsc(ex.purpose)}</td>
+                </tr><tr>
+                    <td><span class="tp-lbl">ما الإجراء الذي ستتخده لعلاجه؟</span>${tpmEsc(ex.how_to)}</td>
+                    <td><span class="tp-lbl">لماذا تحدث هذه المشكلة؟</span>${tpmEsc(ex.consequence)}</td>
+                </tr></table>
+                <table class="tp-table"><tr><td class="tp-lbl">الدرس</td>
+                    <td><table class="tp-inner"><tr><td>التاريخ</td>${les.map(l => `<td>${tpmEsc(l.date)}</td>`).join('')}</tr>
+                    <tr><td>من شرح</td>${les.map(l => `<td>${tpmEsc(l.from)}</td>`).join('')}</tr>
+                    <tr><td>لمن شرح</td>${les.map(l => `<td>${tpmEsc(l.to)}</td>`).join('')}</tr>
+                    <tr><td>التقييم</td>${les.map(l => `<td>${tpmEsc(l.eval)}</td>`).join('')}</tr></table></td>
+                </tr></table>
+                <p class="tp-note">المستوى: 1- فهم العمل ولا يستطيع أن يؤديه · 2- يستطيع أن يؤدي العمل إلى حد ما · 3- يستطيع تأدية العمل بثقة · 4- لديه القدرة على تعليم الآخرين</p>`;
+            }
+            if (TPM_KIND === 'why_why') {
+                return `${tpmPrintHead('نموذج تحليل (لماذا - لماذا) why-why-sheet')}
+                <table class="tp-table">
+                    <tr>${tpmCell('التاريخ', ex.date)}${tpmCell('اليوم', ex.day)}${tpmCell('فريق العمل', ex.team)}${tpmCell('الحلقة', ex.circle)}${tpmCell('القسم', ex.department)}</tr>
+                    <tr>${tpmCell('القائم بالإصدار', ex.issuer)}${tpmCell('الوظيفة', ex.job_title)}${tpmCell('رقم النموذج', no)}${tpmCell('رئيس القسم', '')}${tpmCell('مدير الإدارة', '')}</tr>
+                </table>
+                <table class="tp-table tp-bigrow"><tr>
+                    <td><span class="tp-lbl">الظاهرة</span>${tpmEsc(it.title)}</td>
+                    ${(ex.whys || []).map((w, i) => `<td><span class="tp-lbl">لماذا ${i+1}</span>${tpmEsc(w)}</td>`).join('')}
+                    <td><span class="tp-lbl">نقاط التحسين</span>${tpmEsc(ex.countermeasure)}</td>
+                </tr></table>`;
+            }
+            if (TPM_KIND === 'tags') {
+                return `${tpmPrintHead('نموذج تاج — Tag')}
+                <table class="tp-table">
+                    <tr>${tpmCell('رقم التاج', no)}${tpmCell('التاريخ', ex.date)}${tpmCell('نوع التاج', ex.tag_type)}${tpmCell('حالة التاج', (TPM_STATUS_NAMES[it.status] || [''])[0])}${tpmCell('الوردية', ex.shift)}</tr>
+                    <tr>${tpmCell('المصنع', ex.factory)}${tpmCell('الماكينة', ex.machine_name || ex.machine)}${tpmCell('رقم الجزء', ex.part_number)}${tpmCell('اسم الجزء', ex.part_name)}${tpmCell('الموقع', ex.location)}</tr>
+                </table>
+                <table class="tp-table tp-bigrow"><tr>
+                    <td><span class="tp-lbl">المشكلة</span>${tpmEsc(it.title)}</td>
+                    <td><span class="tp-lbl">الإجراء التصحيحي</span>${tpmEsc(ex.description)}</td>
+                </tr></table>
+                <table class="tp-table">
+                    <tr>${tpmCell('المشغل', ex.operator)}${tpmCell('المفتش', ex.inspector)}${tpmCell('المنفذ', ex.executor)}${tpmCell('سبب التأخير', ex.delay_reason)}</tr>
+                    <tr>${tpmCell('وقت فتح التاج', ex.open_time)}${tpmCell('وقت غلق التاج', ex.close_time)}${tpmCell('المدة الزمنية', ex.duration)}${tpmCell('نوع الظاهرة', ex.phenomenon_type)}${tpmCell('الفاقد', ex.loss)}</tr>
+                </table>`;
+            }
+            return '';
+        }
+
+        function tpmPrintDetail() {
+            if (!TPM_DETAIL) return;
+            const area = document.getElementById('tpm-print-area');
+            area.innerHTML = tpmBuildPrintHtml();
+            area.classList.remove('hidden');
+            if (area.parentElement !== document.body) document.body.appendChild(area);
+            document.body.classList.add('tpm-printing');
+            window.print();
+            setTimeout(() => { document.body.classList.remove('tpm-printing'); area.classList.add('hidden'); }, 500);
+        }
+
+        async function tpmPrintTagMatrix() {
+            const res = await apiFetch('/api/tpm-forms/tags');
+            if (!res.ok) return;
+            const items = (await res.json()).items || [];
+            const area = document.getElementById('tpm-print-area');
+            area.innerHTML = `${tpmPrintHead('التاج ماتريكس — Tag Matrix')}
+            <table class="tp-table tp-matrix"><tr>
+                <td>رقم التاج</td><td>التاريخ</td><td>النوع</td><td>الحالة</td><td>المصنع</td><td>الماكينة</td><td>المشكلة</td><td>الإجراء التصحيحي</td><td>المدة</td>
+            </tr>${items.map(it => { const ex = it.extra || {}; return `<tr>
+                <td>${tpmEsc(ex.model_no || it.tag_no || '')}</td><td>${tpmEsc(ex.date || '')}</td><td>${tpmEsc(ex.tag_type || '')}</td>
+                <td>${tpmEsc((TPM_STATUS_NAMES[it.status] || [''])[0])}</td><td>${tpmEsc(ex.factory || '')}</td>
+                <td>${tpmEsc(ex.machine_name || ex.machine || '')}</td><td>${tpmEsc(it.title)}</td>
+                <td>${tpmEsc(ex.description || '')}</td><td>${tpmEsc(ex.duration || '')}</td>
+            </tr>`; }).join('')}</table>`;
+            area.classList.remove('hidden');
+            if (area.parentElement !== document.body) document.body.appendChild(area);
+            document.body.classList.add('tpm-printing');
+            window.print();
+            setTimeout(() => { document.body.classList.remove('tpm-printing'); area.classList.add('hidden'); }, 500);
+        }
+
 
         // --- PWA: تسجيل الـ Service Worker (شرط أساسي للتثبيت التلقائي على أندرويد) ---
         restoreSavedSession();
