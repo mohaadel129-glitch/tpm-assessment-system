@@ -724,15 +724,15 @@
             <div class="bg-white/95 backdrop-blur-sm p-2 rounded-2xl border border-slate-200/70 shadow-md shadow-slate-200/40 flex gap-1.5 overflow-x-auto no-scrollbar">
                 <button onclick="switchUserDashTab('exams')" data-user-tab="exams" class="user-dash-tab-btn user-dash-tab-active shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> الامتحانات</button>
                 <button onclick="openUserProfileView()" class="shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-idcard"/></svg> الصفحة الشخصية</button>
-                <button onclick="switchView('view-leaderboards')" class="feature-leaderboard shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> لوحة الشرف</button>
                 <button onclick="openContentView('training')" class="feature-training-tab shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> التدريب</button>
                 <button onclick="openContentView('instructions')" class="feature-instructions-tab shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> التعليمات والخرائط</button>
                 <button onclick="openMySkillMatrix()" class="feature-skill-matrix shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> مصفوفة مهاراتي</button>
+                <button onclick="switchView('view-leaderboards')" class="feature-leaderboard hidden md:flex shrink-0 items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> لوحة الشرف</button>
+                <button onclick="logout()" class="hidden md:flex shrink-0 items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-rose-600 hover:bg-rose-50 mr-auto"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg> خروج</button>
                 <button onclick="switchUserDashTab('eval')" data-user-tab="eval" class="user-dash-tab-btn shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> تقييمي</button>
                 <button id="team-eval-tab-btn" onclick="switchUserDashTab('team-eval')" data-user-tab="team-eval" class="user-dash-tab-btn hidden shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> تقييم الفريق</button>
                 <button onclick="switchUserDashTab('history')" data-user-tab="history" class="user-dash-tab-btn shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg> سجل نتائجي</button>
                 <button onclick="switchUserDashTab('password')" data-user-tab="password" class="user-dash-tab-btn shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> كلمة المرور</button>
-                <button onclick="logout()" class="shrink-0 flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all text-rose-600 hover:bg-rose-50 mr-auto"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg> خروج</button>
             </div>
 
             <!-- تبويب: الامتحانات المتاحة -->
@@ -1092,13 +1092,13 @@
                             </div>
                         </div>
                     </div>
-                    <button type="button" onclick="switchView('view-leaderboards')" class="feature-leaderboard w-full mt-2.5 flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white transition-all">
+                    <button type="button" onclick="switchView('view-leaderboards')" class="feature-leaderboard w-full mt-2.5 hidden md:flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white transition-all">
                         <svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> لوحة الشرف
                     </button>
                     <button type="button" id="sub-admin-change-pass-btn" onclick="subAdminChangePassword()" class="hidden w-full mt-2.5 flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all">
                         <svg class="ic" aria-hidden="true"><use href="#i-key"/></svg> تغيير كلمة مروري
                     </button>
-                    <button type="button" onclick="logout()" class="w-full mt-2.5 flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all">
+                    <button type="button" onclick="logout()" class="w-full mt-2.5 hidden md:flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all">
                         <svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg> تسجيل الخروج
                     </button>
                 </aside>
@@ -5076,6 +5076,9 @@
                 html += btn('<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>', 'تقييمي', "mobileUserTab('eval')");
                 html += btn('<svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>', 'نتائجي', "mobileUserTab('history')");
                 html += btn('<svg class="ic" aria-hidden="true"><use href="#i-idcard"/></svg>', 'صفحتي', 'openUserProfileView()');
+            }
+            if (FEATURE_FLAGS.leaderboard !== false) {
+                html += btn('<svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>', 'لوحة الشرف', "switchView('view-leaderboards')");
             }
             html += btn('<svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>', 'خروج', 'logout()');
             items.innerHTML = html;
