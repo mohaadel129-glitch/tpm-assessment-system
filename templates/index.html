@@ -13,7 +13,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="إتقان">
-    <link rel="apple-touch-icon" href="/api/public/site-image/site-icon-192">
+    <link rel="apple-touch-icon" sizes="180x180" href="/api/public/site-image/apple-touch-icon?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="/api/public/site-image/favicon-32?v=2">
+    <link rel="icon" type="image/png" sizes="16x16" href="/api/public/site-image/favicon-16?v=2">
+    <link rel="shortcut icon" href="/favicon.ico?v=2">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -5714,7 +5717,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             const b = TPM_BRANDING || {platform: 'إتقان', suffix: 'TPM Hub'};
             const l1 = tpmLogoUrl(1), l2 = tpmLogoUrl(2);
             return `<div class="tp-head">
-                <div class="tp-brand">${l1 ? `<img class="tp-logo" src="${tpmEsc(l1)}">` : `<img src="/api/public/site-image/site-icon-192" onerror="this.style.display='none'">`}<div><b>${tpmEsc(b.platform)} — ${tpmEsc(b.suffix)}</b>${b.factory ? `<span>${tpmEsc(b.factory)}</span>` : ''}</div></div>
+                <div class="tp-brand">${l1 ? `<img class="tp-logo" src="${tpmEsc(l1)}">` : `<img src="/api/public/site-image/site-icon-192?v=2" onerror="this.style.display='none'">`}<div><b>${tpmEsc(b.platform)} — ${tpmEsc(b.suffix)}</b>${b.factory ? `<span>${tpmEsc(b.factory)}</span>` : ''}</div></div>
                 <div class="tp-title">${tpmEsc(title)}</div>
                 <div class="tp-brand">${l2 ? `<img class="tp-logo" src="${tpmEsc(l2)}">` : '<b>TPM</b>'}</div>
             </div>`;

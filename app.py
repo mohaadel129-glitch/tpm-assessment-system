@@ -1065,7 +1065,8 @@ PUBLIC_SITE_IMAGE_NAMES = {
     "site-training-1", "site-training-2", "site-training-3", "site-training-4",
     "site-training-5", "site-training-6", "site-training-7", "site-training-8",
     "site-training-9", "site-training-10",
-    "site-icon-192", "site-icon-512",
+    "site-icon-192", "site-icon-512", "site-icon-maskable-192", "site-icon-maskable-512", "apple-touch-icon",
+    "favicon-16", "favicon-32",
 }
 PUBLIC_SITE_VIDEO_NAMES = {"site-video-1", "site-video-2"}
 VIDEO_EXTENSIONS = [".mp4", ".webm", ".mov", ".MP4"]
@@ -2628,6 +2629,14 @@ async def serve_home(request: Request):
     return templates.TemplateResponse(request, "index.html", {"site": site_config.get_all()})
 
 
+@app.get("/favicon.ico")
+def serve_favicon():
+    f = ASSETS_DIR / "favicon.ico"
+    if not f.exists():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(str(f), media_type="image/x-icon")
+
+
 @app.get("/manifest.json")
 def serve_manifest():
     """ملف PWA — بيسمح بتثبيت المنصة كتطبيق على الشاشة الرئيسية للموبايل."""
@@ -2646,8 +2655,10 @@ def serve_manifest():
         "dir": "rtl",
         "lang": "ar",
         "icons": [
-            {"src": "/api/public/site-image/site-icon-192", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": "/api/public/site-image/site-icon-512", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/api/public/site-image/site-icon-192?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/api/public/site-image/site-icon-512?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/api/public/site-image/site-icon-maskable-192?v=2", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": "/api/public/site-image/site-icon-maskable-512?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     }
     return Response(content=json.dumps(manifest, ensure_ascii=False), media_type="application/manifest+json")
@@ -2657,7 +2668,7 @@ def serve_manifest():
 def serve_service_worker():
     """Service Worker بسيط — شرط أساسي عند أندرويد/كروم لإظهار اقتراح التثبيت التلقائي."""
     sw_code = """
-const CACHE_NAME = 'tpm-platform-v1';
+const CACHE_NAME = 'tpm-platform-v2';
 self.addEventListener('install', (event) => { self.skipWaiting(); });
 self.addEventListener('activate', (event) => { self.clients.claim(); });
 self.addEventListener('push', (event) => {
@@ -2667,8 +2678,8 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
         self.registration.showNotification(data.title || '__PUSH_DEFAULT_TITLE__', {
             body: data.body || '',
-            icon: '/api/public/site-image/site-icon-192',
-            badge: '/api/public/site-image/site-icon-192',
+            icon: '/api/public/site-image/site-icon-192?v=2',
+            badge: '/api/public/site-image/site-icon-192?v=2',
             dir: 'rtl',
             lang: 'ar',
             data: { link_tab: data.link_tab || '' },
