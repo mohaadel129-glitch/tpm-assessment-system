@@ -1194,6 +1194,9 @@
                             <button type="button" data-super-only="1" onclick="switchAdminTab('admin-tab-controls')" data-tab="admin-tab-controls" class="admin-tab-btn shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
                                 <span><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg></span><span>التحكم بالمنصة</span>
                             </button>
+                            <button type="button" data-super-only="1" onclick="switchAdminTab('admin-tab-lists')" data-tab="admin-tab-lists" class="admin-tab-btn shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
+                                <span><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg></span><span>قوائم الاختيارات</span>
+                            </button>
                             </div>
                         </div>
                     </div>
@@ -2190,6 +2193,14 @@
             </div>
 
             <!-- التحكم بالمنصة: وضع الصيانة + إظهار/إخفاء الفيتشرز (أدمن مركزي فقط) -->
+            <div id="admin-tab-lists" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
+                <div>
+                    <h3 class="text-lg font-black text-slate-800">قوائم الاختيارات</h3>
+                    <p class="text-[11px] text-slate-500 leading-5 mt-1">من هنا بتضيف وتعدّل وترتّب وتوقف الاختيارات الثابتة في النماذج والتقارير. السجلات القديمة بتحتفظ بقيمها: العنصر الموقوف بيتأرشف (مش بيتمسح)، والمُعاد تسميته بيفضل محسوب في تاج ماتريكس تحت اسمه الجديد.</p>
+                </div>
+                <div id="lists-admin-box" class="space-y-3"><p class="text-xs text-slate-400">جاري التحميل...</p></div>
+            </div>
+
             <div id="admin-tab-controls" class="admin-tab-panel hidden space-y-4">
                 <div class="rounded-3xl p-5 text-white bg-gradient-to-l from-slate-800 via-slate-800 to-indigo-900 shadow-xl shadow-slate-300/40 flex items-center gap-3">
                     <span class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></span>
@@ -3717,6 +3728,7 @@
             if (tabId === 'admin-tab-activity') loadActivityAdmin();
             if (tabId === 'admin-tab-suggestions') loadSuggestions();
             if (tabId === 'admin-tab-appreciation') loadAppreciationList();
+            if (tabId === 'admin-tab-lists') listsLoad();
             if (tabId === 'admin-tab-controls') { loadFeatureFlagsAdmin(); tpmLoadAdminCards(); tpmLoadApprovers(); tpmLoadProxy(); }
             if (tabId === 'admin-tab-content') { if (!contentAdminTab) switchContentAdminTab('training'); }
             if (tabId === 'admin-tab-eval-criteria') { loadEvalCriteriaAdmin(); loadEvalOverviewAdmin(); loadViolationsOverviewAdmin(); loadPendingEvalsAdmin(); loadPeriodsAdmin(); loadDevActionsAdmin(); }
@@ -4945,6 +4957,83 @@
         }
 
         // ============ نماذج إتقان التشغيلية (TPM Forms) ============
+
+        // ============ قوائم الاختيارات (أدمن مركزي) ============
+        let LST = null;
+        async function listsLoad() {
+            const res = await apiFetch('/api/tpm-lists');
+            if (!res.ok) { document.getElementById('lists-admin-box').innerHTML = '<p class="text-xs text-rose-600 font-bold">للأدمن المركزي فقط.</p>'; return; }
+            const d = await res.json();
+            LST = {
+                lists: d.lists.map(l => ({key: l.key, title: l.title, hint: l.hint, items: l.items.map(n => ({name: n, orig: n})), archived: l.archived || []})),
+                groups: d.groups.map(g => ({name: g.name, orig: g.name, losses: g.losses.map(n => ({name: n, orig: n}))})),
+                archLoss: d.archived_losses || [], archGroups: d.archived_groups || [],
+                machines: d.machines.map(m => ({...m})),
+            };
+            listsRender();
+        }
+        function listsRender() {
+            const E = tpmEsc, box = document.getElementById('lists-admin-box');
+            const inp = 'flex-1 min-w-0 text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-200';
+            const ib = 'w-7 h-7 shrink-0 rounded-lg border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-100';
+            const sec = (title, hint, body, saveFn, open) => `<details ${open ? 'open' : ''} class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                <summary class="px-4 py-3 cursor-pointer select-none bg-slate-50 font-bold text-sm text-slate-800">${title}<span class="block text-[10px] font-normal text-slate-500">${hint || ''}</span></summary>
+                <div class="p-4 space-y-2">${body}${saveFn ? `<button onclick="${saveFn}" class="mt-2 text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ</button>` : ''}</div></details>`;
+            const rowOf = (arr, i, ref) => `<div class="flex items-center gap-1.5">
+                <input value="${E(arr[i].name)}" oninput="${ref}[${i}].name=this.value" class="${inp}">
+                <button class="${ib}" title="أعلى" onclick="listsMove(${ref === 'x' ? 0 : 0},'${ref}',${i},-1)">↑</button>
+                <button class="${ib}" title="أسفل" onclick="listsMove(0,'${ref}',${i},1)">↓</button>
+                <button class="${ib} text-rose-600" title="إيقاف (أرشفة)" onclick="listsRemove('${ref}',${i})">✕</button></div>`;
+            let html = '';
+            LST.lists.forEach((l, li) => {
+                const ref = `LST.lists[${li}].items`;
+                const body = l.items.map((_, i) => rowOf(l.items, i, ref)).join('') +
+                    `<button onclick="listsAdd('${ref}')" class="text-xs font-bold text-blue-600">+ إضافة عنصر</button>` +
+                    (l.archived.length ? `<div class="text-[11px] text-slate-500 pt-1">مؤرشف (السجلات القديمة محفوظة): ${l.archived.map(a => `<button class="bg-slate-100 rounded-full px-2 py-0.5 mx-0.5" title="إرجاع" onclick="listsRestore(${li},'${E(a).replace(/'/g, '')}')">${E(a)} ↩</button>`).join('')}</div>` : '');
+                html += sec(l.title, l.hint, body, `listsSave()`, false);
+            });
+            // مجموعات الفواقد
+            let gb = LST.groups.map((g, gi) => `<div class="rounded-xl border border-slate-200 p-3 space-y-1.5 bg-slate-50/50">
+                <div class="flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-500">المجموعة</span>
+                <input value="${E(g.name)}" oninput="LST.groups[${gi}].name=this.value" class="${inp} font-bold">
+                <button class="${ib}" onclick="listsMove(0,'LST.groups',${gi},-1)">↑</button><button class="${ib}" onclick="listsMove(0,'LST.groups',${gi},1)">↓</button>
+                <button class="${ib} text-rose-600" onclick="listsRemove('LST.groups',${gi})">✕</button></div>
+                ${g.losses.map((_, i) => rowOf(g.losses, i, `LST.groups[${gi}].losses`)).join('')}
+                <button onclick="listsAdd('LST.groups[${gi}].losses')" class="text-xs font-bold text-blue-600">+ إضافة فاقد</button></div>`).join('') +
+                `<button onclick="listsAddGroup()" class="text-xs font-bold text-blue-600">+ إضافة مجموعة فاقد</button>`;
+            html += sec('الفواقد ومجموعاتها (تاج ماتريكس)', 'الفاقد الرئيسي والفواقد التابعة له. أعمدة الماتريكس بتفضل بترتيبها والجديد بيتضاف في الآخر', gb, 'listsSave()', false);
+            // الماكينات
+            const facs = (LST.lists.find(l => l.key === 'factories') || {items: []}).items.map(x => x.name);
+            let mb = '<p class="text-[11px] text-slate-500">الماكينات الموقوفة بتختفي من القوائم الجديدة لكن سجلاتها القديمة وبيانات حالتها محفوظة. مفيش حذف.</p>' +
+                LST.machines.map((m, i) => `<div class="flex items-center gap-1.5 ${m.active ? '' : 'opacity-50'}">
+                    <input value="${E(m.name)}" oninput="LST.machines[${i}].name=this.value" class="${inp}">
+                    <select onchange="LST.machines[${i}].area=this.value" class="text-xs border border-slate-200 rounded-lg px-1.5 py-1.5">${[...new Set([...facs, m.area])].map(f => `<option ${f === m.area ? 'selected' : ''}>${E(f)}</option>`).join('')}</select>
+                    <label class="text-[11px] font-bold text-slate-600 whitespace-nowrap"><input type="checkbox" ${m.active ? 'checked' : ''} onchange="LST.machines[${i}].active=this.checked;listsRender()"> شغالة</label></div>`).join('') +
+                `<button onclick="LST.machines.push({id:0,name:'',area:'${E(facs[0] || '')}',active:true});listsRender()" class="text-xs font-bold text-blue-600">+ إضافة ماكينة</button>`;
+            html += sec('الماكينات', 'أسماء الماكينات ومصنع كل ماكينة (إضافة، تعديل، إيقاف)', mb, 'listsSaveMachines()', false);
+            box.innerHTML = html;
+        }
+        function listsResolve(ref) { return eval(ref); }
+        function listsAdd(ref) { listsResolve(ref).push({name: '', orig: ''}); listsRender(); }
+        function listsAddGroup() { LST.groups.push({name: '', orig: '', losses: []}); listsRender(); }
+        function listsMove(_x, ref, i, d) { const a = listsResolve(ref), j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; listsRender(); }
+        function listsRemove(ref, i) { if (!confirm('إيقاف العنصر؟ السجلات القديمة هتفضل محفوظة.')) return; listsResolve(ref).splice(i, 1); listsRender(); }
+        function listsRestore(li, name) { LST.lists[li].items.push({name, orig: name}); LST.lists[li].archived = LST.lists[li].archived.filter(x => x !== name); listsRender(); }
+        async function listsSave() {
+            const cfg = {lists: {}, groups: LST.groups.map(g => ({name: g.name, orig: g.orig, losses: g.losses}))};
+            LST.lists.forEach(l => { cfg.lists[l.key] = l.items; });
+            const fd = new FormData(); fd.append('config', JSON.stringify(cfg));
+            const res = await apiFetch('/api/tpm-lists', { method: 'POST', body: fd });
+            if (res.ok) { alert('تم الحفظ.'); TPM_META = null; listsLoad(); }
+            else { const e = await res.json().catch(() => ({})); alert(e.detail || 'تعذر الحفظ.'); }
+        }
+        async function listsSaveMachines() {
+            const fd = new FormData(); fd.append('config', JSON.stringify(LST.machines.filter(m => m.name.trim() || m.id)));
+            const res = await apiFetch('/api/tpm-lists/machines', { method: 'POST', body: fd });
+            if (res.ok) { alert('تم الحفظ.'); TPM_META = null; listsLoad(); }
+            else { const e = await res.json().catch(() => ({})); alert(e.detail || 'تعذر الحفظ.'); }
+        }
+
         let TPM_META = null;
         let TPM_KIND = 'opl';
         let TPM_ITEMS = [];

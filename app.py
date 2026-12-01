@@ -68,6 +68,8 @@ from session_routes import router as session_router, init_session_tables, issue_
 app.include_router(session_router)
 from media_usage_routes import router as media_usage_router
 app.include_router(media_usage_router)
+from tpm_lists import router as tpm_lists_router
+app.include_router(tpm_lists_router)
 from tpm_forms_extra import router as tpm_forms_extra_router
 app.include_router(tpm_forms_extra_router)
 from tpm_forms_routes import router as tpm_forms_router

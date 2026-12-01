@@ -322,41 +322,58 @@ def tag_matrix(
     user: Dict = Depends(get_current_any),
 ):
     """ماتريكس التاجات: ملخص (مفتوح/مغلق/إجمالي لكل نوع تاج) + جدول الظاهرة × الفاقد."""
-    from tpm_forms_routes import PHENOMENA, LOSS_ORDER, TAG_TYPES
+    from tpm_lists import get_lists, norm
     conn, is_pg = get_db()
     try:
         c = conn.cursor()
         c.execute("SELECT * FROM tags ORDER BY id DESC LIMIT 20000")
         rows = [_row_to_dict(c, r) for r in c.fetchall()]
+        L = get_lists(conn)
     finally:
         conn.close()
     sel = []
     for r in rows:
         ex = r.get("extra") or {}
         d = _item_date(r)
-        if factory and ex.get("factory") != factory:
+        if factory and norm(L, "factories", ex.get("factory")) != factory:
             continue
-        if machine and (ex.get("machine_name") or ex.get("machine")) != machine:
+        if machine and norm(L, "machines", (ex.get("machine_name") or ex.get("machine"))) != machine:
             continue
         if year and d[:4] != str(year):
             continue
         if month and d[5:7] != str(month).zfill(2):
             continue
-        if tag_type and ex.get("tag_type") != tag_type:
+        if tag_type and norm(L, "tag_types", ex.get("tag_type")) != tag_type:
             continue
         sel.append((r, ex))
-    types = list(TAG_TYPES)
+    TT = lambda ex: norm(L, "tag_types", ex.get("tag_type"))
+    PH = lambda ex: norm(L, "phenomena", ex.get("phenomenon_type"))
+    LS = lambda ex: norm(L, "losses", ex.get("loss"))
+    # العناصر المؤرشفة/المحذوفة اللي لسه عليها سجلات قديمة تظهر بعلامة (مؤرشف) عشان العدّ يفضل صحيح
+    def _with_archived(cur, getter):
+        extra = []
+        for r, ex in sel:
+            v = getter(ex)
+            if v and v not in cur and v not in extra:
+                extra.append(v)
+        return list(cur) + extra
+    types = _with_archived(L["tag_types"], TT)
+    phen = _with_archived(L["phenomena"], PH)
+    losses = _with_archived(L["loss_order"], LS)
     summary = {"open": {}, "closed": {}, "total": {}}
     for t in types:
-        summary["open"][t] = sum(1 for r, ex in sel if ex.get("tag_type") == t and r.get("status") != "closed")
-        summary["closed"][t] = sum(1 for r, ex in sel if ex.get("tag_type") == t and r.get("status") == "closed")
-        summary["total"][t] = sum(1 for r, ex in sel if ex.get("tag_type") == t)
+        k = t if t in L["tag_types"] else t + " (خارج القائمة)"
+        summary["open"][k] = sum(1 for r, ex in sel if TT(ex) == t and r.get("status") != "closed")
+        summary["closed"][k] = sum(1 for r, ex in sel if TT(ex) == t and r.get("status") == "closed")
+        summary["total"][k] = sum(1 for r, ex in sel if TT(ex) == t)
+    types = [t if t in L["tag_types"] else t + " (خارج القائمة)" for t in types]
+    mark = lambda lst, cur: [x if x in cur else x + " (خارج القائمة)" for x in lst]
     grid = []
-    for ph_ in PHENOMENA:
-        grid.append({"phenomenon": ph_, "counts": [
-            sum(1 for r, ex in sel if ex.get("phenomenon_type") == ph_ and ex.get("loss") == ls) for ls in LOSS_ORDER]})
-    totals = [sum(1 for r, ex in sel if ex.get("loss") == ls) for ls in LOSS_ORDER]
-    return {"count": len(sel), "types": types, "summary": summary, "losses": LOSS_ORDER, "grid": grid, "totals": totals}
+    for ph_ in phen:
+        grid.append({"phenomenon": ph_ if ph_ in L["phenomena"] else ph_ + " (خارج القائمة)", "counts": [
+            sum(1 for r, ex in sel if PH(ex) == ph_ and LS(ex) == ls) for ls in losses]})
+    totals = [sum(1 for r, ex in sel if LS(ex) == ls) for ls in losses]
+    return {"count": len(sel), "types": types, "summary": summary, "losses": mark(losses, L["loss_order"]), "grid": grid, "totals": totals}
 
 
 @router.get("/api/tpm-forms/analytics")
@@ -661,17 +678,23 @@ def kind_template(kind: str, user: Dict = Depends(get_current_any)):
     ws.freeze_panes = "A2"
     note = wb.create_sheet("تعليمات")
     note.sheet_view.rightToLeft = True
+    from tpm_lists import get_lists as _gl
+    _c, _ = get_db()
+    try:
+        _TL = _gl(_c)
+    finally:
+        _c.close()
     lines = [
         "اكتب بياناتك ابتداءً من الصف 2 (الصف 2 مثال، امسحه أو اكتب فوقه).",
         "لا تغيّر عناوين الأعمدة في الصف الأول.",
         "التاريخ بصيغة 2026-12-01.",
         "عند وجود أكثر من اسم في خانة واحدة افصل بينهم بفاصلة.",
         "ارفع الملف من نفس الصفحة بزر «رفع بيانات سابقة»، وكل صف يصبح سجلًا معتمدًا.",
-        "التصنيفات المسموحة: " + "، ".join(OPL_CLASSES),
-        "أنواع التاجات: " + "، ".join(TAG_TYPES),
-        "الورديات: " + "، ".join(SHIFTS),
-        "المصانع: " + "، ".join(FACTORIES),
-        "أسباب التأخير: " + "، ".join(DELAY_REASONS),
+        "التصنيفات المسموحة: " + "، ".join(_TL["opl_classes"]),
+        "أنواع التاجات: " + "، ".join(_TL["tag_types"]),
+        "الورديات: " + "، ".join(_TL["shifts"]),
+        "المصانع: " + "، ".join(_TL["factories"]),
+        "أسباب التأخير: " + "، ".join(_TL["delay_reasons"]),
     ]
     for i, line in enumerate(lines, 1):
         note.cell(row=i, column=1, value=line)
@@ -962,6 +985,9 @@ def mf_meta(user: Dict = Depends(get_current_any)):
         c = conn.cursor()
         c.execute("SELECT sap_id, name, role FROM users ORDER BY name")
         people = [{"sap_id": r[0], "name": r[1], "job": r[2] or ""} for r in c.fetchall()]
+        from tpm_lists import get_lists, machines_by_factory
+        _L = get_lists(conn)
+        _mf_f = machines_by_factory(conn, _L)
         c.execute("SELECT COUNT(*), MAX(report_date) FROM machine_follow")
         n, last = c.fetchone()
         c.execute("SELECT COALESCE(MAX(id),0)+1 FROM machine_follow")
@@ -969,7 +995,7 @@ def mf_meta(user: Dict = Depends(get_current_any)):
     finally:
         conn.close()
     sup = [p for p in people if p["job"].strip() in ("مشرف إنتاج", "مشرف انتاج", "مشرف تحضير")] or people
-    return {"factories": MF_FACTORIES, "types": MF_REPORT_TYPES, "shifts": MF_SHIFTS, "checks": MF_CHECK_AR,
+    return {"factories": _mf_f, "types": _L["report_types"], "shifts": _L["shifts"], "checks": MF_CHECK_AR,
             "supervisors": sup, "people": people, "next_no": str(nxt), "count": n, "last_date": last or ""}
 
 
@@ -990,10 +1016,13 @@ def mf_save(payload: str = Form(...), report_id: int = Form(0), user: Dict = Dep
         rows.append(rr)
     if not rows:
         raise HTTPException(status_code=400, detail="لا يوجد صف مكتمل (الماكينة + رقم الساب + الاسم).")
-    if d.get("report_type") not in MF_REPORT_TYPES or d.get("factory") not in MF_FACTORIES or d.get("shift") not in MF_SHIFTS:
-        raise HTTPException(status_code=400, detail="نوع التقرير والمصنع والوردية مطلوبة.")
     conn, is_pg = get_db()
     try:
+        from tpm_lists import get_lists
+        _L = get_lists(conn)
+        _ok = lambda key, v: v in _L[key] or v in (_L["archived"].get(key) or [])
+        if not (_ok("report_types", d.get("report_type")) and _ok("factories", d.get("factory")) and _ok("shifts", d.get("shift"))):
+            raise HTTPException(status_code=400, detail="نوع التقرير والمصنع والوردية مطلوبة.")
         require_page(conn, user, "tpm_machines")
         require_edit(conn, user, "tpm_machines")
         p = "%s" if is_pg else "?"

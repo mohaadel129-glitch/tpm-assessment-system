@@ -302,19 +302,26 @@ def tpm_meta(user: Dict = Depends(get_current_any)):
             for r in c.fetchall()
         ]
         _cp = can_proxy(conn, user)
+        from tpm_lists import get_lists, machines_by_factory, machine_active
+        L = get_lists(conn)
+        fm = machines_by_factory(conn, L)
+        c.execute("SELECT id, extra_json FROM machines")
+        _inactive = {r[0] for r in c.fetchall() if not machine_active(r[1])}
+        machines = [m for m in machines if m["id"] not in _inactive]
     finally:
         conn.close()
     return {
-        "factories": FACTORIES,
-        "factory_machines": FACTORY_MACHINES,
-        "teams": TEAMS,
-        "tag_types": TAG_TYPES,
-        "shifts": SHIFTS,
-        "opl_classes": OPL_CLASSES,
-        "report_types": REPORT_TYPES,
-        "delay_reasons": DELAY_REASONS,
-        "phenomena": PHENOMENA,
-        "loss_groups": LOSS_GROUPS,
+        "factories": L["factories"],
+        "factory_machines": fm,
+        "teams": L["teams"],
+        "tag_types": L["tag_types"],
+        "shifts": L["shifts"],
+        "opl_classes": L["opl_classes"],
+        "report_types": L["report_types"],
+        "delay_reasons": L["delay_reasons"],
+        "phenomena": L["phenomena"],
+        "loss_groups": L["loss_groups"],
+        "archived": L["archived"],
         "can_proxy": _cp,
         "machines": machines,
         "people": people,
