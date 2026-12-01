@@ -164,19 +164,58 @@ def require_permission(perm_key: str):
 PUSH_HOOK = None
 
 
-def create_notification(c, is_pg: bool, sap_id: str, title: str, body: str = "", link_tab: str = ""):
-    """يسجّل إشعارًا لمستخدم داخل المنصة. يُستدعى مع كيرسور مفتوح ضمن معاملة قائمة."""
-    q = (
-        "INSERT INTO notifications (sap_id, title, body, link_tab) VALUES (%s, %s, %s, %s)"
-        if is_pg else
-        "INSERT INTO notifications (sap_id, title, body, link_tab) VALUES (?, ?, ?, ?)"
-    )
-    c.execute(q, (sap_id, title, body, link_tab))
-    if PUSH_HOOK is not None:
+def create_notification(c, is_pg: bool, sap_id: str, title: str, body: str = "", link_tab: str = "", event_key: str = ""):
+    """يسجّل إشعارًا لمستخدم داخل المنصة. يُستدعى مع كيرسور مفتوح ضمن معاملة قائمة.
+    event_key: مفتاح الحدث. لو مرّر، لا يُنشأ (ولا يُرسل Push) إلا مرة واحدة لكل (مستخدم + حدث) مهما تكرر الاستدعاء.
+    يرجع True لو أُنشئ إشعار جديد، False لو كان مكررًا."""
+    ph = "%s" if is_pg else "?"
+    if event_key:
         try:
-            PUSH_HOOK(sap_id, title, body, link_tab)
+            c.execute(f"SELECT 1 FROM notifications WHERE sap_id = {ph} AND event_key = {ph}", (sap_id, event_key))
+            if c.fetchone():
+                return False
         except Exception:
             pass
+    if event_key and is_pg:
+        try:
+            c.execute("SAVEPOINT notif_sp")
+        except Exception:
+            pass
+    try:
+        if event_key:
+            c.execute(f"INSERT INTO notifications (sap_id, title, body, link_tab, event_key) VALUES ({ph}, {ph}, {ph}, {ph}, {ph})",
+                      (sap_id, title, body, link_tab, event_key))
+        else:
+            c.execute(f"INSERT INTO notifications (sap_id, title, body, link_tab) VALUES ({ph}, {ph}, {ph}, {ph})",
+                      (sap_id, title, body, link_tab))
+    except Exception:
+        if event_key:
+            if is_pg:
+                try:
+                    c.execute("ROLLBACK TO SAVEPOINT notif_sp")
+                except Exception:
+                    pass
+            return False  # سباق: نفس الحدث اتسجل للتو (فهرس فريد)
+        raise
+    if PUSH_HOOK is not None:
+        try:
+            if event_key:
+                PUSH_HOOK(sap_id, title, body, link_tab, event_key)
+            else:
+                PUSH_HOOK(sap_id, title, body, link_tab)
+        except Exception:
+            pass
+    return True
+
+
+def notify_all_users(c, is_pg: bool, title: str, body: str = "", link_tab: str = "", event_key: str = "") -> int:
+    """إشعار لكل الأفراد (مرة واحدة لكل فرد لكل event_key)."""
+    c.execute("SELECT sap_id FROM users")
+    n = 0
+    for (sap,) in c.fetchall():
+        if create_notification(c, is_pg, str(sap), title, body, link_tab, event_key):
+            n += 1
+    return n
 
 
 def notify_all_admins(c, is_pg: bool, title: str, body: str = "", link_tab: str = ""):

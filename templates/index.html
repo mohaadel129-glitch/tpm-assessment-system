@@ -6988,7 +6988,15 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             const dd = document.getElementById('notif-dropdown');
             const willOpen = dd.classList.contains('hidden');
             dd.classList.toggle('hidden');
-            if (willOpen) refreshNotifications();
+            if (willOpen) {
+                // نعرض القائمة بتمييز غير المقروء أولًا، ثم نعلّم الكل مقروء ونصفّر العدّاد فورًا
+                refreshNotifications().then(async () => {
+                    const b = document.getElementById('notif-badge');
+                    if (!b || b.classList.contains('hidden')) return;
+                    b.classList.add('hidden'); b.innerText = '0';
+                    try { await apiFetch(`${notifApiBase()}/mark-read`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {}
+                });
+            }
         }
         document.addEventListener('click', (e) => {
             const dd = document.getElementById('notif-dropdown');
@@ -7007,6 +7015,8 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             const isAdmin = currentUser && (currentUser.accountType === 'admin' || currentUser.accountType === 'super_admin');
             if (linkTab.startsWith('admin-tab-')) {
                 if (isAdmin) { switchView('view-admin-dashboard'); switchAdminTab(linkTab); }
+            } else if (linkTab === 'tpm-forms') {
+                openTpmForms();
             } else if (linkTab === 'profile') {
                 if (!isAdmin) openUserProfileView();
             } else {

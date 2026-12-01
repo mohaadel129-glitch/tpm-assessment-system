@@ -841,7 +841,7 @@ async def push_subscribe(request: Request, current_user: Dict[str, object] = Dep
     return {"message": "تم تفعيل الإشعارات الفورية على هذا الجهاز."}
 
 
-def send_push_to_sap(sap_id: str, title: str, body: str = "", link_tab: str = ""):
+def send_push_to_sap(sap_id: str, title: str, body: str = "", link_tab: str = "", tag: str = ""):
     """إرسال فعلي best-effort — يُستدعى من خطاف shared.PUSH_HOOK بعد حفظ الإشعار الداخلي.
     أي فشل (شبكة/مفاتيح/اشتراك منتهٍ) لا يؤثر على حفظ الإشعار الداخلي إطلاقًا."""
     if not push_enabled():
@@ -861,7 +861,7 @@ def send_push_to_sap(sap_id: str, title: str, body: str = "", link_tab: str = ""
             try:
                 webpush(
                     subscription_info={"endpoint": endpoint, "keys": {"p256dh": p256dh, "auth": auth}},
-                    data=json.dumps({"title": title, "body": body, "link_tab": link_tab}, ensure_ascii=False),
+                    data=json.dumps({"title": title, "body": body, "link_tab": link_tab, "tag": tag}, ensure_ascii=False),
                     vapid_private_key=VAPID_PRIVATE_KEY,
                     vapid_claims={"sub": VAPID_SUBJECT},
                     timeout=8,

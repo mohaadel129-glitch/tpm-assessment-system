@@ -536,7 +536,8 @@ def review_form(
         _row = c.fetchone()
         if not _row:
             raise HTTPException(status_code=404, detail="النموذج غير موجود.")
-        if not can_review(conn, admin, tbl, _row_to_dict(c, _row)):
+        _item = _row_to_dict(c, _row)
+        if not can_review(conn, admin, tbl, _item):
             raise HTTPException(status_code=403, detail="الاعتماد لهذا النوع مخصص لمعتمدين محددين.")
         c.execute(
             f"""UPDATE {tbl} SET status = {ph}, review_note = {ph},
@@ -544,6 +545,27 @@ def review_form(
             (new_status, note.strip(), admin.get("sap_id", ""), cairo_now(), item_id),
         )
         conn.commit()
+        # إشعار لصاحب النموذج بالقبول/الرفض (لا يؤثر فشله على الاعتماد)
+        try:
+            owner = _item.get("created_by") or ""
+            if owner and owner != admin.get("sap_id", ""):
+                from shared import create_notification
+                label = {"opl": "OPL", "kaizen": "اقتراح كايزن", "why_why": "Why-Why",
+                         "know_why": "Know-Why", "tags": "تاج"}.get(tbl, "نموذج")
+                ttl = _item.get("title") or ""
+                if new_status == "approved":
+                    n_title = f"✅ تم قبول {label}"
+                    n_body = f"«{ttl}» اتقبل واتعتمد."
+                else:
+                    n_title = f"❌ تم رفض {label}"
+                    n_body = f"«{ttl}» اترفض." + (f" السبب: {note.strip()}" if note.strip() else "")
+                create_notification(c, is_pg, owner, n_title, n_body, "tpm-forms", f"review:{tbl}:{item_id}:{new_status}")
+                conn.commit()
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
     finally:
         conn.close()
     return {"status": "success", "new_status": new_status}

@@ -25,7 +25,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -823,6 +823,14 @@ def init_db_tables():
             created_at TIMESTAMP DEFAULT {ts_default}
         )""")
 
+        # ترحيل: مفتاح الحدث لمنع تكرار نفس الإشعار لنفس المستخدم (فهرس فريد جزئيًا: NULL مسموح متعدد)
+        try:
+            from shared import ensure_column as _ec
+            _ec(c, is_pg, "notifications", "event_key", "TEXT")
+            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_notif_event ON notifications (sap_id, event_key)")
+        except Exception:
+            pass
+
         # 29. النسخ الاحتياطية التلقائية اليومية (لقطة JSON محفوظة داخل قاعدة البيانات نفسها)
         c.execute(f"""CREATE TABLE IF NOT EXISTS auto_backups (
             id {id_type},
@@ -1493,7 +1501,14 @@ def get_public_announcements():
     c = conn.cursor()
     try:
         c.execute("SELECT id, text FROM announcements WHERE is_active = 1 ORDER BY sort_order, id")
-        items = [{"id": r[0], "text": r[1]} for r in c.fetchall()]
+        items = []
+        _seen = set()
+        for r in c.fetchall():
+            _k = " ".join(str(r[1]).split())
+            if _k in _seen:
+                continue  # لا يتكرر نفس نص الإعلان في الشريط
+            _seen.add(_k)
+            items.append({"id": r[0], "text": r[1]})
     except Exception:
         items = []
     conn.close()
@@ -1515,9 +1530,28 @@ async def list_announcements(_admin: Dict[str, object] = Depends(require_permiss
     ]}
 
 
+def _notify_announcement(ann_id: int):
+    """إشعار لكل الأفراد بإعلان جديد، مرة واحدة فقط لكل فرد (event_key = بصمة نص الإعلان، فنفس النص لا يتكرر حتى لو اتنشر مرتين) حتى لو تكرر الاستدعاء."""
+    try:
+        from shared import notify_all_users
+        conn, is_pg = get_db()
+        c = conn.cursor()
+        ph = "%s" if is_pg else "?"
+        c.execute(f"SELECT text, is_active FROM announcements WHERE id = {ph}", (ann_id,))
+        row = c.fetchone()
+        if row and row[1]:
+            txt = str(row[0])
+            notify_all_users(c, is_pg, "📢 إعلان جديد", txt if len(txt) <= 140 else txt[:137] + "...", "", "ann:" + __import__("hashlib").md5(" ".join(txt.split()).encode("utf-8")).hexdigest()[:16])
+            conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
 @app.post("/api/admin/announcements")
 async def create_announcement(
     payload: Dict[str, object],
+    background: BackgroundTasks,
     _admin: Dict[str, object] = Depends(require_permission("content")),
 ):
     text = str(payload.get("text") or "").strip()
@@ -1540,6 +1574,8 @@ async def create_announcement(
         new_id = c.lastrowid
     conn.commit()
     conn.close()
+    if is_active:
+        background.add_task(_notify_announcement, new_id)
     return {"ok": True, "id": new_id}
 
 
@@ -1547,6 +1583,7 @@ async def create_announcement(
 async def update_announcement(
     ann_id: int,
     payload: Dict[str, object],
+    background: BackgroundTasks,
     _admin: Dict[str, object] = Depends(require_permission("content")),
 ):
     conn, is_pg = get_db()
@@ -1565,6 +1602,8 @@ async def update_announcement(
         c.execute(f"UPDATE announcements SET is_active = {ph} WHERE id = {ph}", (1 if payload.get("is_active") else 0, ann_id))
     conn.commit()
     conn.close()
+    if payload.get("is_active"):
+        background.add_task(_notify_announcement, ann_id)  # idempotent: أول تفعيل فقط يرسل
     return {"ok": True}
 
 
@@ -2707,6 +2746,7 @@ self.addEventListener('push', (event) => {
             dir: 'rtl',
             lang: 'ar',
             data: { link_tab: data.link_tab || '' },
+            tag: data.tag || undefined,
         })
     );
 });
