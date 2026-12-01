@@ -2030,9 +2030,14 @@
                         </div>
                     </div>
                     <h4 class="text-sm font-bold text-slate-700 pt-2">الأهداف الشهرية لكل فرد</h4>
-                    <p class="text-[11px] text-slate-500">عدد السجلات المطلوبة من كل فرد في الشهر. الاسم المذكور كمعلم (أو صاحب فكرة / قائم بالإصدار) يُحسب له حتى لو معه آخرون.</p>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="tpm-targets-inputs"></div>
+                    <p class="text-[11px] text-slate-500">كل الأهداف شهرية لكل فرد. كايزن: هدف للاقتراحات المقدَّمة (مقبولة أو مرفوضة) وهدف منفصل للمقبولة. المعلم المذكور في OPL / اعرف لماذا يُحسب له حتى مع معلمين آخرين. صفر = بلا هدف.</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="tpm-targets-inputs"></div>
                     <button onclick="tpmSaveTargets()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ الأهداف</button>
+                    <h4 class="text-sm font-bold text-slate-700 pt-3 border-t border-slate-100">معتمدو النماذج (لكل نوع)</h4>
+                    <p class="text-[11px] text-slate-500">حدّد مَن يعتمد كل نوع نموذج. الكايزن ممكن يتقسم حسب التأثير (مثلاً التأثير على «نقل وتداول/الأعطال» يعتمده شخص بعينه). لو النوع من غير معتمدين محددين، أي أدمن يعتمد. المعتمد المحدد يشوف سجلات النوع ويعتمدها أو يرفضها. التعيين للأدمن المركزي فقط.</p>
+                    <div id="tpm-approvers-box" class="space-y-2"></div>
+                    <button onclick="tpmSaveApprovers()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">حفظ المعتمدين</button>
+
                 </div>
             </div>
 
@@ -3445,7 +3450,7 @@
             if (tabId === 'admin-tab-activity') loadActivityAdmin();
             if (tabId === 'admin-tab-suggestions') loadSuggestions();
             if (tabId === 'admin-tab-appreciation') loadAppreciationList();
-            if (tabId === 'admin-tab-controls') { loadFeatureFlagsAdmin(); tpmLoadAdminCards(); }
+            if (tabId === 'admin-tab-controls') { loadFeatureFlagsAdmin(); tpmLoadAdminCards(); tpmLoadApprovers(); }
             if (tabId === 'admin-tab-content') { if (!contentAdminTab) switchContentAdminTab('training'); }
             if (tabId === 'admin-tab-eval-criteria') { loadEvalCriteriaAdmin(); loadEvalOverviewAdmin(); loadViolationsOverviewAdmin(); loadPendingEvalsAdmin(); loadPeriodsAdmin(); loadDevActionsAdmin(); }
             if (tabId === 'admin-tab-backup') loadAutoBackupsAdmin();
@@ -4718,7 +4723,7 @@
             } else if (type === 'select') {
                 inner = `<select id="tpmf-${key}" class="${base}">${(opts.options || []).map(o => `<option value="${tpmEsc(o)}">${tpmEsc(o)}</option>`).join('')}</select>`;
             } else if (type === 'people') {
-                inner = `<input id="tpmf-${key}" list="tpm-people-list" class="${base}" placeholder="${opts.ph || ''}">`;
+                inner = `<input id="tpmf-${key}" list="tpm-people-list" class="${base}${opts.readonly ? ' bg-slate-100 text-slate-600' : ''}" placeholder="${opts.ph || ''}" value="${tpmEsc(opts.value || '')}" ${opts.readonly ? 'readonly' : ''}>`;
             } else {
                 inner = `<input id="tpmf-${key}" type="${type}" class="${base}" placeholder="${opts.ph || ''}" ${opts.readonly ? 'readonly' : ''} value="${opts.value || ''}">`;
             }
@@ -4791,7 +4796,7 @@
 
             if (TPM_KIND === 'opl') {
                 h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    ${tpmInput('القائم بإعداد النموذج', 'issuer', 'people', {value: me.name || ''})}
+                    ${tpmInput('القائم بإعداد النموذج', 'issuer', 'people', {value: me.name || '', readonly: !!me.name})}
                     ${tpmInput('التاريخ', 'date', 'date', {value: today})}
                     ${tpmInput('التصنيف', 'category', 'select', {options: TPM_META.opl_classes})}
                 </div>
@@ -4810,7 +4815,7 @@
                 ${tpmEvalLegend()}`;
             } else if (TPM_KIND === 'kaizen') {
                 h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    ${tpmInput('صاحب الفكرة', 'owner', 'people', {value: me.name || ''})}
+                    ${tpmInput('صاحب الفكرة', 'owner', 'people', {value: me.name || '', readonly: !!me.name})}
                     ${tpmInput('التاريخ', 'date', 'date', {value: today})}
                     ${tpmInput('الإدارة', 'department')}
                     <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">النشاط (Activity)</span>
@@ -4856,7 +4861,7 @@
                     ${tpmInput('الحلقة', 'circle', 'select', {options: ['A', 'B', 'C', 'D']})}
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    ${tpmInput('القائم بالإصدار', 'issuer', 'people', {value: me.name || ''})}
+                    ${tpmInput('القائم بالإصدار', 'issuer', 'people', {value: me.name || '', readonly: !!me.name})}
                     ${tpmInput('الوظيفة', 'job_title')}
                     ${tpmInput('الإدارة', 'department')}
                 </div>
@@ -4866,7 +4871,7 @@
                 ${tpmInput('نقاط التحسين', 'countermeasure', 'textarea', {rows: 2})}`;
             } else if (TPM_KIND === 'know_why') {
                 h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    ${tpmInput('القائم بإصدار النموذج', 'issuer', 'people', {value: me.name || ''})}
+                    ${tpmInput('القائم بإصدار النموذج', 'issuer', 'people', {value: me.name || '', readonly: !!me.name})}
                     ${tpmInput('تاريخ تحرير النموذج', 'date', 'date', {value: today})}
                     ${tpmInput('رئيس النشاط', 'activity_head', 'people')}
                 </div>
@@ -4899,6 +4904,7 @@
                     ${tpmInput('المشغل', 'operator', 'people')}
                     ${tpmInput('المفتش', 'inspector', 'people')}
                     ${tpmInput('المنفذ', 'executor', 'people')}
+                    ${tpmInput('المعلِّم (من علّم التاج)', 'tagger', 'people')}
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     ${tpmInput('وقت فتح التاج', 'open_time', 'time')}
@@ -5003,7 +5009,13 @@
                 acts += `<button onclick="tpmCloseTag(${it.id})" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-all">غلق التاج</button>`;
             }
             document.getElementById('tpm-detail-actions').innerHTML = acts;
-            document.getElementById('tpm-review-box').classList.toggle('hidden', !(isAdmin && it.status === 'pending_review'));
+            document.getElementById('tpm-review-box').classList.toggle('hidden', !(it.can_review && it.status === 'pending_review'));
+            const ap = (it.approvers || []).map(a => a.name || a.sap_id).join('، ');
+            const meta = [];
+            if (it.created_by_name) meta.push('أُعدّ بواسطة: ' + tpmEsc(it.created_by_name));
+            if (ap && it.status === 'pending_review') meta.push('المعتمدون: ' + tpmEsc(ap));
+            if (it.reviewed_by_name && it.status !== 'pending_review') meta.push((it.status === 'approved' ? 'اعتمده: ' : 'رفضه: ') + tpmEsc(it.reviewed_by_name) + (it.reviewed_at ? ' (' + tpmEsc(String(it.reviewed_at).slice(0, 10)) + ')' : ''));
+            if (meta.length) document.getElementById('tpm-detail-body').insertAdjacentHTML('beforeend', `<p class="text-[11px] text-slate-500 pt-2">${meta.join(' · ')}</p>`);
         }
 
         const TPM_FIELD_AR = {
@@ -5016,7 +5028,7 @@
             countermeasure: 'نقاط التحسين', activity_head: 'رئيس النشاط', purpose: 'ما الذي يحدث إذا تركته',
             how_to: 'الإجراء المتخذ', consequence: 'لماذا تحدث المشكلة', tag_type: 'نوع التاج', shift: 'الوردية',
             part_number: 'رقم الجزء', part_name: 'اسم الجزء', location: 'الموقع', description: 'الإجراء التصحيحي',
-            operator: 'المشغل', inspector: 'المفتش', executor: 'المنفذ', open_time: 'وقت الفتح',
+            operator: 'المشغل', inspector: 'المفتش', executor: 'المنفذ', tagger: 'المعلِّم', open_time: 'وقت الفتح',
             close_time: 'وقت الغلق', duration: 'المدة', delay_reason: 'سبب التأخير',
             phenomenon_type: 'نوع الظاهرة', loss: 'الفاقد', why1: 'لماذا 1', why2: 'لماذا 2', why3: 'لماذا 3',
             why4: 'لماذا 4', why5: 'لماذا 5',
@@ -5041,9 +5053,15 @@
             const box = document.getElementById('tpm-items');
             const byFactory = {};
             (TPM_META.machines || []).forEach(m => { (byFactory[m.area] = byFactory[m.area] || []).push(m); });
-            box.innerHTML = Object.entries(byFactory).map(([factory, list]) => `
+            const pctOf = (list, s) => list.length ? Math.round(100 * list.filter(m => m.status === s).length / list.length) : 0;
+            const allM = TPM_META.machines || [];
+            const bar = list => `<div class="flex h-2.5 rounded-full overflow-hidden bg-slate-100"><div class="bg-emerald-500" style="width:${pctOf(list, 'running')}%"></div><div class="bg-amber-400" style="width:${pctOf(list, 'maintenance')}%"></div><div class="bg-rose-500" style="width:${pctOf(list, 'stopped')}%"></div></div>
+                <p class="text-[10px] font-bold text-slate-500 mt-1">شغالة ${pctOf(list, 'running')}% · صيانة ${pctOf(list, 'maintenance')}% · متوقفة ${pctOf(list, 'stopped')}%</p>`;
+            const summary = allM.length ? `<div class="border border-slate-100 rounded-2xl p-4 space-y-1"><p class="text-xs font-bold text-slate-700">جاهزية كل الماكينات الآن (${allM.length} ماكينة)</p>${bar(allM)}</div>` : '';
+            box.innerHTML = summary + Object.entries(byFactory).map(([factory, list]) => `
                 <div class="space-y-2">
                     <p class="font-bold text-slate-700 text-sm">${tpmEsc(factory)}</p>
+                    <div class="-mt-1">${bar(list)}</div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${list.map(m => {
                         const st = TPM_MACHINE_STATUS[m.status] || [m.status, 'bg-slate-100 text-slate-600'];
                         return `<div class="border border-slate-100 rounded-2xl p-3 space-y-2">
@@ -5200,7 +5218,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                         <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${ok ? 'bg-emerald-500' : 'bg-amber-400'}" style="width:${pct}%"></div></div>
                     </div>`;
                 }).join('')}</div>
-                <p class="text-[11px] text-slate-400">أي سجل يُذكر اسمك فيه كمعلم (OPL أو اعرف لماذا) أو كصاحب فكرة/عضو فريق (كايزن) أو قائم بالإصدار (لماذا-لماذا) يُحسب لك، حتى لو كان معك معلمون آخرون. السجلات المرفوضة لا تُحسب.</p>`;
+                <p class="text-[11px] text-slate-400">الاحتساب: OPL واعرف لماذا لكل معلم مذكور (حتى مع غيره). كايزن لصاحب الفكرة فقط (أعضاء الفريق لا يُحسب لهم) سواء قُبل الاقتراح أو رُفض، ولكل شهر هدف للمقدَّم وهدف للمقبول. لماذا-لماذا للقائم بالإعداد (صاحب الحساب). التاج لفاتحه أو المعلِّم فقط. الأهداف شهرية.</p>`;
             if (isAdmin) {
                 h += `<div class="pt-3 border-t border-slate-100 space-y-3"><div class="flex items-center justify-between flex-wrap gap-2">
                     <p class="font-bold text-slate-700 text-sm">تقرير إنجاز الأفراد</p>
@@ -5215,8 +5233,8 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             const res = await apiFetch(`/api/tpm-forms/targets/report?month=${month}`);
             if (!res.ok) return '';
             const d = await res.json();
-            const ks = ['opl', 'kaizen', 'why_why', 'know_why'];
-            const names = {opl: 'OPL', kaizen: 'كايزن', why_why: 'لماذا-لماذا', know_why: 'اعرف لماذا'};
+            const ks = ['opl', 'kaizen', 'kaizen_ok', 'why_why', 'know_why', 'tags'];
+            const names = {opl: 'OPL', kaizen: 'اقتراحات كايزن', kaizen_ok: 'مقبولة', why_why: 'لماذا-لماذا', know_why: 'اعرف لماذا', tags: 'تاجات'};
             const rows = d.rows.slice().sort((a, b) => b.pct - a.pct);
             const met = rows.filter(r => r.met).length;
             return `<table class="tpr-table"><thead><tr><th>#</th><th>الاسم</th><th>الإدارة</th>${ks.map(k => `<th>${names[k]}<br><small>الهدف ${d.targets[k]}</small></th>`).join('')}<th>الإنجاز</th></tr></thead>
@@ -5310,6 +5328,14 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                     <div class="tpr-k"><b>${d.avg_availability}%</b><span>متوسط الجاهزية</span></div>
                     <div class="tpr-k"><b>${openTags}</b><span>تاجات مفتوحة</span></div>
                 </div>
+                ${d.pct ? `<div class="tpr-kpis">
+                    <div class="tpr-k good"><b>${d.pct.running}%</b><span>نسبة الماكينات الشغالة</span></div>
+                    <div class="tpr-k warn"><b>${d.pct.maintenance}%</b><span>نسبة في الصيانة</span></div>
+                    <div class="tpr-k bad"><b>${d.pct.stopped}%</b><span>نسبة المتوقفة</span></div>
+                    <div class="tpr-k"><b>${d.pct.downtime}%</b><span>نسبة زمن التوقف</span></div>
+                    <div class="tpr-k"><b>${d.pct.followup}%</b><span>نسبة المتابَعة (${d.followed} من ${d.rows.length})</span></div>
+                    <div class="tpr-k"><b>${d.pct.tags_closed}%</b><span>نسبة غلق التاجات</span></div>
+                </div>` : ''}
                 ${Object.entries(by).map(([f, list]) => `<div class="tpr-card"><h5>${tpmEsc(f)}</h5>
                     <table class="tpr-table"><thead><tr><th>الماكينة</th><th>الحالة</th><th>الجاهزية</th><th>زمن التوقف</th><th>تغييرات الحالة</th><th>تاجات (مفتوح/إجمالي)</th><th>OPL</th><th>كايزن</th><th>آخر ملاحظة</th></tr></thead>
                     <tbody>${list.map(r => `<tr><td>${tpmEsc(r.name)}</td><td class="${st[r.status] ? st[r.status][1] : ''}">${st[r.status] ? st[r.status][0] : tpmEsc(r.status)}</td><td>${r.availability}%</td><td>${tpmFmtMin(r.downtime_min)}</td><td>${r.status_changes}</td><td>${r.tags_open} / ${r.tags_total}</td><td>${r.opl}</td><td>${r.kaizen}</td><td>${tpmEsc(r.last_note)}</td></tr>`).join('')}</tbody></table></div>`).join('')}
@@ -5393,9 +5419,59 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             await apiFetch(`/api/tpm-forms/print-logo/${n}`, { method: 'DELETE' });
             tpmLoadAdminCards();
         }
+
+        // ---------- معتمدو النماذج ----------
+        const TPM_APPR_ROWS = [
+            ['opl', 'OPL'], ['kaizen', 'كايزن (عام)'],
+            ['kaizen:P', 'كايزن مؤثر في الإنتاجية P'], ['kaizen:Q', 'كايزن مؤثر في الجودة Q'], ['kaizen:C', 'كايزن مؤثر في التكلفة C'],
+            ['kaizen:D', 'كايزن مؤثر في النقل والتداول / الأعطال D'], ['kaizen:S', 'كايزن مؤثر في الأمان S'], ['kaizen:M', 'كايزن مؤثر في الروح المعنوية M'],
+            ['why_why', 'لماذا-لماذا'], ['know_why', 'اعرف لماذا'], ['tags', 'التاجات'],
+        ];
+        let TPM_APPR = {config: {}, people: []};
+        async function tpmLoadApprovers() {
+            const res = await apiFetch('/api/tpm-forms/approvers');
+            if (!res.ok) return;
+            TPM_APPR = await res.json();
+            tpmRenderApprovers();
+        }
+        function tpmRenderApprovers() {
+            const box = document.getElementById('tpm-approvers-box');
+            if (!box) return;
+            const nm = s => ((TPM_APPR.people || []).find(p => p.sap_id === s) || {}).name || s;
+            box.innerHTML = TPM_APPR_ROWS.map(([k, lab], i) => {
+                const cur = (TPM_APPR.config[k] || []);
+                return `<div class="border border-slate-200 rounded-2xl p-3 space-y-2">
+                    <p class="text-xs font-bold text-slate-600">${lab}</p>
+                    <div class="flex flex-wrap gap-1.5">${cur.length ? cur.map(s => `<span class="inline-flex items-center gap-1 bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-bold rounded-full px-2.5 py-1">${tpmEsc(nm(s))}<button type="button" onclick="tpmApprRemove(${i}, '${tpmEsc(s)}')" class="text-blue-400 hover:text-rose-600">×</button></span>`).join('') : '<span class="text-[11px] text-slate-400">أي أدمن يعتمد (لا يوجد معتمد محدد)</span>'}</div>
+                    <div class="flex gap-2"><input list="tpm-appr-list" id="tpm-appr-in-${i}" placeholder="اكتب الاسم أو الساب" class="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2">
+                    <button type="button" onclick="tpmApprAdd(${i})" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-100">إضافة</button></div>
+                </div>`;
+            }).join('') + '<datalist id="tpm-appr-list">' + (TPM_APPR.people || []).map(p => `<option value="${tpmEsc(p.name)} — ${tpmEsc(p.sap_id)}">`).join('') + '</datalist>';
+        }
+        function tpmApprAdd(i) {
+            const k = TPM_APPR_ROWS[i][0];
+            const v = (document.getElementById('tpm-appr-in-' + i).value || '').trim();
+            if (!v) return;
+            const sap = (v.split('—')[1] || '').trim() || ((TPM_APPR.people || []).find(p => p.name === v || p.sap_id === v) || {}).sap_id;
+            if (!sap) { alert('اختر الاسم من القائمة.'); return; }
+            const arr = TPM_APPR.config[k] = (TPM_APPR.config[k] || []);
+            if (!arr.includes(sap)) arr.push(sap);
+            tpmRenderApprovers();
+        }
+        function tpmApprRemove(i, sap) {
+            const k = TPM_APPR_ROWS[i][0];
+            TPM_APPR.config[k] = (TPM_APPR.config[k] || []).filter(s => s !== sap);
+            tpmRenderApprovers();
+        }
+        async function tpmSaveApprovers() {
+            const fd = new FormData(); fd.append('config', JSON.stringify(TPM_APPR.config || {}));
+            const res = await apiFetch('/api/tpm-forms/approvers', { method: 'POST', body: fd });
+            alert(res.ok ? 'تم حفظ المعتمدين.' : 'تعذّر الحفظ (الأدمن المركزي فقط).');
+        }
+
         async function tpmSaveTargets() {
             const fd = new FormData();
-            ['opl', 'kaizen', 'why_why', 'know_why'].forEach(k => fd.append(k, document.getElementById('tpm-target-' + k).value || '0'));
+            ['opl', 'kaizen', 'kaizen_ok', 'why_why', 'know_why', 'tags'].forEach(k => fd.append(k, document.getElementById('tpm-target-' + k).value || '0'));
             const res = await apiFetch('/api/tpm-forms/targets', { method: 'POST', body: fd });
             alert(res.ok ? 'تم حفظ الأهداف.' : 'تعذّر الحفظ (الأدمن المركزي فقط).');
         }

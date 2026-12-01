@@ -21,11 +21,15 @@ KIND_AR = {
     "opl": "OPL", "kaizen": "كايزن", "why_why": "لماذا-لماذا",
     "know_why": "اعرف لماذا", "tags": "التاجات",
 }
-TARGET_KINDS = ["opl", "kaizen", "why_why", "know_why"]
-TARGET_DEFAULTS = {"opl": 2, "kaizen": 1, "why_why": 1, "know_why": 2}
+TARGET_KINDS = ["opl", "kaizen", "kaizen_ok", "why_why", "know_why", "tags"]
+TARGET_DEFAULTS = {"opl": 2, "kaizen": 1, "kaizen_ok": 1, "why_why": 1, "know_why": 2, "tags": 0}
 TARGET_LABELS = {
-    "opl": "OPL (كمعلم)", "kaizen": "كايزن (صاحب فكرة أو عضو فريق)",
-    "why_why": "لماذا-لماذا (كقائم بالإصدار)", "know_why": "اعرف لماذا (كمعلم)",
+    "opl": "OPL (كمعلم)",
+    "kaizen": "اقتراحات كايزن المقدَّمة (مقبولة أو مرفوضة)",
+    "kaizen_ok": "اقتراحات كايزن المقبولة",
+    "why_why": "لماذا-لماذا (القائم بالإعداد)",
+    "know_why": "اعرف لماذا (كمعلم)",
+    "tags": "التاجات (فاتح التاج أو المعلِّم)",
 }
 
 
@@ -42,8 +46,10 @@ def _split_names(v) -> List[str]:
     return [p.strip() for p in parts if p and p.strip()]
 
 
-def _credited_names(kind: str, ex: Dict) -> List[str]:
-    """الأسماء التي يُحسب لها الإنجاز في هذا السجل (مرة واحدة لكل اسم)."""
+def _credited_names(kind: str, ex: Dict, creator: str = "") -> List[str]:
+    """الأسماء التي يُحسب لها الإنجاز في هذا السجل (مرة واحدة لكل اسم).
+    OPL / اعرف لماذا: كل معلم مذكور. كايزن: صاحب الفكرة فقط (أعضاء الفريق لا يُحسب لهم).
+    لماذا-لماذا: القائم بالإعداد (= صاحب الحساب). التاج: فاتح التاج (صاحب الحساب) أو المعلِّم فقط."""
     names: List[str] = []
     if kind == "opl":
         for f in ex.get("teachers") or []:
@@ -52,14 +58,16 @@ def _credited_names(kind: str, ex: Dict) -> List[str]:
         for f in ex.get("lessons") or []:
             names += _split_names(f.get("from_list") or f.get("from"))
     elif kind == "kaizen":
-        names += _split_names(ex.get("owner"))
-        for m in ex.get("team_members") or []:
-            names += _split_names(m.get("name"))
+        names += _split_names(ex.get("owner")) or ([creator] if creator else [])
     elif kind == "why_why":
-        names += _split_names(ex.get("issuer"))
+        names += _split_names(ex.get("issuer")) or ([creator] if creator else [])
+    elif kind == "tags":
+        if creator:
+            names.append(creator)
+        names += _split_names(ex.get("tagger"))
     seen, out = set(), []
     for n in names:
-        if n not in seen:
+        if n and n not in seen:
             seen.add(n)
             out.append(n)
     return out
@@ -89,11 +97,52 @@ def _get_targets(conn) -> Dict[str, int]:
     return out
 
 
-def _month_rows(conn, kind: str, month: str) -> List[Dict]:
+def _month_rows(conn, kind: str, month: str, include_rejected: bool = False) -> List[Dict]:
     c = conn.cursor()
-    c.execute(f"SELECT * FROM {kind} WHERE status <> 'rejected' ORDER BY id DESC LIMIT 5000")
+    q = f"SELECT * FROM {kind}" + ("" if include_rejected else " WHERE status <> 'rejected'") + " ORDER BY id DESC LIMIT 5000"
+    c.execute(q)
     rows = [_row_to_dict(c, r) for r in c.fetchall()]
     return [r for r in rows if _month_of(r) == month]
+
+
+def _name_map(conn) -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    c = conn.cursor()
+    for tb in ("users", "admins"):
+        try:
+            c.execute(f"SELECT sap_id, name FROM {tb}")
+            for s, n in c.fetchall():
+                out.setdefault(s, n or "")
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+    return out
+
+
+def _month_counts(conn, month: str) -> Dict[str, Dict[str, int]]:
+    """{اسم: {نوع_الهدف: عدد}} لشهر معيّن حسب قواعد الاحتساب."""
+    names = _name_map(conn)
+    counts: Dict[str, Dict[str, int]] = {}
+
+    def bump(n, k):
+        counts.setdefault(n, {}).setdefault(k, 0)
+        counts[n][k] += 1
+
+    for kind in ("opl", "know_why", "why_why"):
+        for r in _month_rows(conn, kind, month):
+            for n in _credited_names(kind, r.get("extra") or {}, "" if (r.get("extra") or {}).get("imported") else names.get(r.get("created_by"), "")):
+                bump(n, kind)
+    for r in _month_rows(conn, "kaizen", month, include_rejected=True):
+        for n in _credited_names("kaizen", r.get("extra") or {}, "" if (r.get("extra") or {}).get("imported") else names.get(r.get("created_by"), "")):
+            bump(n, "kaizen")
+            if r.get("status") == "approved":
+                bump(n, "kaizen_ok")
+    for r in _month_rows(conn, "tags", month, include_rejected=True):
+        for n in _credited_names("tags", r.get("extra") or {}, "" if (r.get("extra") or {}).get("imported") else names.get(r.get("created_by"), "")):
+            bump(n, "tags")
+    return counts
 
 
 def _valid_month(m: str) -> str:
@@ -115,16 +164,10 @@ def my_targets(month: str = "", user: Dict = Depends(get_current_any)):
     month = _valid_month(month)
     conn, is_pg = get_db()
     try:
-        name = _my_name(conn, is_pg, user.get("sap_id", ""))
+        name = _my_name(conn, is_pg, user.get("sap_id", "")) or _name_map(conn).get(user.get("sap_id", ""), "")
         targets = _get_targets(conn)
-        items = []
-        for k in TARGET_KINDS:
-            cnt = 0
-            if name:
-                for r in _month_rows(conn, k, month):
-                    if name in _credited_names(k, r.get("extra") or {}):
-                        cnt += 1
-            items.append({"kind": k, "label": TARGET_LABELS[k], "target": targets[k], "count": cnt})
+        cn = _month_counts(conn, month).get(name, {}) if name else {}
+        items = [{"kind": k, "label": TARGET_LABELS[k], "target": targets[k], "count": cn.get(k, 0)} for k in TARGET_KINDS]
     finally:
         conn.close()
     return {"month": month, "name": name, "items": items}
@@ -139,12 +182,7 @@ def targets_report(month: str = "", admin: Dict = Depends(get_current_admin)):
         c = conn.cursor()
         c.execute("SELECT sap_id, name, department FROM users ORDER BY name")
         people = [{"sap_id": r[0], "name": r[1], "department": r[2] or ""} for r in c.fetchall()]
-        counts: Dict[str, Dict[str, int]] = {}
-        for k in TARGET_KINDS:
-            for r in _month_rows(conn, k, month):
-                for n in _credited_names(k, r.get("extra") or {}):
-                    counts.setdefault(n, {}).setdefault(k, 0)
-                    counts[n][k] += 1
+        counts = _month_counts(conn, month)
         rows = []
         for p in people:
             cn = counts.get(p["name"], {})
@@ -171,9 +209,14 @@ def get_targets(user: Dict = Depends(get_current_any)):
 @router.post("/api/tpm-forms/targets")
 def save_targets(
     opl: int = Form(...), kaizen: int = Form(...), why_why: int = Form(...), know_why: int = Form(...),
+    kaizen_ok: Optional[int] = Form(None), tags: Optional[int] = Form(None),
     admin: Dict = Depends(get_current_super_admin),
 ):
     vals = {"opl": opl, "kaizen": kaizen, "why_why": why_why, "know_why": know_why}
+    if kaizen_ok is not None:
+        vals["kaizen_ok"] = kaizen_ok
+    if tags is not None:
+        vals["tags"] = tags
     conn, is_pg = get_db()
     ph = _ph(is_pg)
     try:
@@ -186,6 +229,50 @@ def save_targets(
     finally:
         conn.close()
     return {"status": "success"}
+
+
+# ------------------------------------------------------------------ المعتمدون
+@router.get("/api/tpm-forms/approvers")
+def get_approvers_cfg(admin: Dict = Depends(get_current_admin)):
+    from tpm_forms_routes import get_approvers
+    conn, is_pg = get_db()
+    try:
+        cfg = get_approvers(conn)
+        names = _name_map(conn)
+        c = conn.cursor()
+        c.execute("SELECT sap_id, name, department FROM users ORDER BY name")
+        people = [{"sap_id": r[0], "name": r[1], "department": r[2] or ""} for r in c.fetchall()]
+        have = {p["sap_id"] for p in people}
+        c.execute("SELECT sap_id, name FROM admins ORDER BY name")
+        people += [{"sap_id": r[0], "name": r[1], "department": "إدارة"} for r in c.fetchall() if r[0] not in have]
+    finally:
+        conn.close()
+    return {"config": cfg, "people": people, "names": names}
+
+
+@router.post("/api/tpm-forms/approvers")
+def save_approvers(config: str = Form("{}"), admin: Dict = Depends(get_current_super_admin)):
+    import json as _json
+    from tpm_forms_routes import APPROVER_KINDS, KAIZEN_EFFECTS
+    try:
+        raw = _json.loads(config or "{}")
+    except Exception:
+        raise HTTPException(status_code=400, detail="إعداد غير صالح.")
+    valid = set(APPROVER_KINDS) | {"kaizen:" + e for e in KAIZEN_EFFECTS}
+    clean = {}
+    for k, v in (raw or {}).items():
+        if k in valid and isinstance(v, list):
+            clean[k] = list(dict.fromkeys(str(x).strip() for x in v if str(x).strip()))
+    conn, is_pg = get_db()
+    ph = _ph(is_pg)
+    try:
+        c = conn.cursor()
+        c.execute(f"DELETE FROM site_settings WHERE key = {ph}", ("tpm_approvers",))
+        c.execute(f"INSERT INTO site_settings (key, value) VALUES ({ph},{ph})", ("tpm_approvers", _json.dumps(clean, ensure_ascii=False)))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "config": clean}
 
 
 # ------------------------------------------------------------------ التقارير
@@ -353,8 +440,25 @@ def report_machines(date_from: str = "", date_to: str = "", user: Dict = Depends
     for r in rows:
         cnt[r["status"]] = cnt.get(r["status"], 0) + 1
     avail = round(sum(r["availability"] for r in rows) / len(rows), 1) if rows else 100
+    n = len(rows) or 1
+    followed = sum(1 for r in rows if r["status_changes"] or r["opl"] or r["kaizen"] or r["tags_total"])
+    tt = sum(r["tags_total"] for r in rows)
+    to = sum(r["tags_open"] for r in rows)
+    pct = {
+        "running": round(100 * cnt.get("running", 0) / n, 1),
+        "maintenance": round(100 * cnt.get("maintenance", 0) / n, 1),
+        "stopped": round(100 * cnt.get("stopped", 0) / n, 1),
+        "followup": round(100 * followed / n, 1),
+        "tags_closed": round(100 * (tt - to) / tt, 1) if tt else 100,
+        "downtime": round(100 - avail, 1),
+    }
+    by_area = {}
+    for r in rows:
+        by_area.setdefault(r["area"], []).append(r["availability"])
+    area_avail = {k: round(sum(v) / len(v), 1) for k, v in by_area.items()}
     return {"date_from": date_from, "date_to": date_to, "period_min": period_min,
-            "counts": cnt, "avg_availability": avail, "rows": rows}
+            "counts": cnt, "avg_availability": avail, "pct": pct, "area_availability": area_avail,
+            "followed": followed, "rows": rows}
 
 
 # ------------------------------------------------------------------ قوالب إكسل واستيراد
@@ -391,6 +495,7 @@ COLS = {
         ("title", "المشكلة"), ("description", "الإجراء التصحيحي"), ("operator", "المشغل"), ("inspector", "المفتش"),
         ("executor", "المنفذ"), ("open_time", "وقت الفتح HH:MM"), ("close_time", "وقت الغلق HH:MM"),
         ("duration", "المدة"), ("delay_reason", "سبب التأخير"), ("status", "الحالة (مفتوح / مغلق)"),
+        ("tagger", "المعلِّم / فاتح التاج"),
     ],
 }
 EXAMPLES = {
@@ -398,7 +503,7 @@ EXAMPLES = {
     "kaizen": ["2026-12-01", "تقليل زمن التغيير", "أحمد", "الصيانة", "KK", "تركيب دليل ضبط سريع", "زمن التغيير 45 دقيقة", "تركيب دليل", "5000", "300", "2000", "توفير 20 دقيقة", "2026-11-20", "2026-11-28", "P,Q", "الضبط يدوي", "لا يوجد دليل", "لم يُصنع", "لم يُطلب", "لا يوجد مكان", "عدم وجود دليل", "أحمد، محمد"],
     "why_why": ["2026-12-01", "توقف الماكينة", "الصيانة الذاتية", "A", "أحمد", "فني", "الصيانة", "السبب 1", "السبب 2", "السبب 3", "السبب 4", "السبب 5", "نقطة تحسين"],
     "know_why": ["2026-12-01", "عيب في اللحام", "جودة أقل", "ضبط الحرارة", "حرارة غير مضبوطة", "أحمد", "محمد", "أحمد", "علي، سامي", "3"],
-    "tags": ["2026-12-01", "صيانة", "شبلانجة", "فوم 2", "ماكينة 5", "", "", "المحرك", "صوت غير طبيعي", "تغيير رولمان", "علي", "محمد", "سامي", "08:00", "09:30", "90 دقيقة", "", "مغلق"],
+    "tags": ["2026-12-01", "صيانة", "شبلانجة", "فوم 2", "ماكينة 5", "", "", "المحرك", "صوت غير طبيعي", "تغيير رولمان", "علي", "محمد", "سامي", "08:00", "09:30", "90 دقيقة", "", "مغلق", "محمد"],
 }
 
 
@@ -526,6 +631,7 @@ async def import_kind(kind: str, file: UploadFile = File(...), admin: Dict = Dep
                 data["whys"] = [data.pop(f"why{i}", "") for i in range(1, 6)]
             elif tbl == "tags":
                 is_closed = data.pop("status", "") in ("مغلق", "closed")
+            data["imported"] = True
             insert_record(conn, is_pg, tbl, title, data, sap,
                           status=None if tbl == "tags" else "approved",
                           closed=is_closed)

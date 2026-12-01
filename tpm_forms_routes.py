@@ -25,6 +25,77 @@ def _is_admin(user: Dict) -> bool:
 router = APIRouter()
 
 
+# ------------------------------------------------------------------ المعتمدون
+APPROVER_KINDS = ["opl", "kaizen", "why_why", "know_why", "tags"]
+KAIZEN_EFFECTS = ["P", "Q", "C", "D", "S", "M"]
+
+
+def _account_name(conn, is_pg, sap: str) -> str:
+    c = conn.cursor()
+    ph = _ph(is_pg)
+    for tb in ("users", "admins"):
+        try:
+            c.execute(f"SELECT name FROM {tb} WHERE sap_id = {ph}", (sap,))
+            r = c.fetchone()
+            if r and r[0]:
+                return r[0]
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+    return ""
+
+
+def get_approvers(conn) -> Dict[str, list]:
+    """إعداد المعتمدين: {opl: [sap..], kaizen: [...], 'kaizen:D': [...], ...} (من site_settings)."""
+    try:
+        c = conn.cursor()
+        c.execute("SELECT value FROM site_settings WHERE key = 'tpm_approvers'")
+        r = c.fetchone()
+        if r and r[0]:
+            d = json.loads(r[0])
+            if isinstance(d, dict):
+                return {k: [str(x) for x in v] for k, v in d.items() if isinstance(v, list)}
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+    return {}
+
+
+def _is_super(user: Dict) -> bool:
+    return user.get("type") == "super_admin" or "full_access" in (user.get("permissions") or [])
+
+
+def approvers_for(cfg: Dict[str, list], kind: str, item: Optional[Dict] = None) -> list:
+    """قائمة المعتمدين المحددين لهذا السجل (فاضية = غير مقيّد، أي أدمن يعتمد)."""
+    out = list(cfg.get(kind, []))
+    if kind == "kaizen" and item:
+        for e in (item.get("extra") or {}).get("effects") or []:
+            out += cfg.get("kaizen:" + e, [])
+    return list(dict.fromkeys(out))
+
+
+def kind_has_approver(cfg: Dict[str, list], kind: str, sap: str) -> bool:
+    if sap in cfg.get(kind, []):
+        return True
+    return kind == "kaizen" and any(sap in cfg.get("kaizen:" + e, []) for e in KAIZEN_EFFECTS)
+
+
+def can_review(conn, user: Dict, kind: str, item: Dict) -> bool:
+    if _is_super(user):
+        return True
+    cfg = get_approvers(conn)
+    assigned = approvers_for(cfg, kind, item)
+    sap = user.get("sap_id", "")
+    if assigned:
+        return sap in assigned
+    # لا يوجد معتمد محدد لهذا النوع: أي حساب إدارة (السلوك السابق)
+    return _is_admin(user)
+
+
 def _logo_state():
     try:
         from tpm_forms_extra import logo_state
@@ -253,6 +324,14 @@ async def create_form(
     ph = _ph(is_pg)
     try:
         _seed_machines(conn, is_pg)
+        # القائم بالإعداد / صاحب الفكرة = صاحب الحساب المسجَّل دخوله دائمًا
+        me_name = _account_name(conn, is_pg, user.get("sap_id", ""))
+        if me_name:
+            if tbl == "kaizen":
+                data["owner"] = me_name
+            else:
+                data["issuer"] = me_name
+            data["prepared_by_sap"] = user.get("sap_id", "")
         insert_record(conn, is_pg, tbl, title, data, user.get("sap_id", ""))
         conn.commit()
         c = conn.cursor()
@@ -275,7 +354,7 @@ def list_forms(
     ph = _ph(is_pg)
     try:
         c = conn.cursor()
-        is_admin = _is_admin(user)
+        is_admin = _is_admin(user) or kind_has_approver(get_approvers(conn), kind, user.get("sap_id", ""))
         where, params = [], []
         if not is_admin:
             where.append(f"created_by = {ph}")
@@ -306,8 +385,15 @@ def get_form(kind: str, item_id: int, user: Dict = Depends(get_current_any)):
         if not row:
             raise HTTPException(status_code=404, detail="النموذج غير موجود.")
         item = _row_to_dict(c, row)
-        if not _is_admin(user) and item.get("created_by") != user.get("sap_id"):
+        if (not _is_admin(user) and item.get("created_by") != user.get("sap_id")
+                and not kind_has_approver(get_approvers(conn), kind, user.get("sap_id", ""))):
             raise HTTPException(status_code=403, detail="غير مسموح.")
+        item["can_review"] = bool(item.get("status") == "pending_review" and can_review(conn, user, kind, item))
+        item["reviewed_by_name"] = _account_name(conn, is_pg, item.get("reviewed_by") or "") if item.get("reviewed_by") else ""
+        item["created_by_name"] = _account_name(conn, is_pg, item.get("created_by") or "")
+        item["approvers"] = [
+            {"sap_id": s, "name": _account_name(conn, is_pg, s)} for s in approvers_for(get_approvers(conn), kind, item)
+        ]
     finally:
         conn.close()
     return {"item": item}
@@ -319,7 +405,7 @@ def review_form(
     item_id: int,
     action: str = Form(...),
     note: str = Form(""),
-    admin: Dict = Depends(get_current_admin),
+    admin: Dict = Depends(get_current_any),
 ):
     tbl = _ensure_kind(kind)
     if action not in ("approve", "reject"):
@@ -329,6 +415,12 @@ def review_form(
     ph = _ph(is_pg)
     try:
         c = conn.cursor()
+        c.execute(f"SELECT * FROM {tbl} WHERE id = {ph}", (item_id,))
+        _row = c.fetchone()
+        if not _row:
+            raise HTTPException(status_code=404, detail="النموذج غير موجود.")
+        if not can_review(conn, admin, tbl, _row_to_dict(c, _row)):
+            raise HTTPException(status_code=403, detail="الاعتماد لهذا النوع مخصص لمعتمدين محددين.")
         c.execute(
             f"""UPDATE {tbl} SET status = {ph}, review_note = {ph},
                   reviewed_by = {ph}, reviewed_at = {ph} WHERE id = {ph}""",
