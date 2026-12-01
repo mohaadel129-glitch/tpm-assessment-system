@@ -5934,11 +5934,31 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                 if (!live || live === PAGE_BUILD) { try { localStorage.setItem('tpm_build', live || PAGE_BUILD); } catch (e) {} return; }
                 if (sessionStorage.getItem('tpm_reloaded_for') === live) return;
                 sessionStorage.setItem('tpm_reloaded_for', live);
+                sessionStorage.setItem('tpm_just_updated', '1'); window.__tpmReloading = true;
                 try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(g => g.update().catch(() => {}))); } catch (e) {}
                 try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {}
                 location.replace(location.pathname + '?v=' + live);
             } catch (e) {}
         }
+        function showAppToast(html) {
+            const el = document.getElementById('app-toast'); if (!el) return;
+            document.getElementById('app-toast-text').innerHTML = html; el.classList.remove('hidden');
+        }
+        function appPostLoadNotices() {
+            try {
+                if (window.__tpmReloading) return;
+                if (sessionStorage.getItem('tpm_just_updated') === '1' && /[?&]v=/.test(location.search)) {
+                    sessionStorage.removeItem('tpm_just_updated');
+                    showAppToast('تم تحديث التطبيق لآخر نسخة.');
+                    return;
+                }
+                if (_pwaStandalone() && !localStorage.getItem('icon_notice_v2')) {
+                    localStorage.setItem('icon_notice_v2', '1');
+                    showAppToast('الأيقونة الجديدة بتظهر لما تمسح التطبيق من الشاشة الرئيسية وتثبته تاني من المتصفح.');
+                }
+            } catch (e) {}
+        }
+        setTimeout(appPostLoadNotices, 1500);
         checkBuildAndRefresh();
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuildAndRefresh(); });
 
@@ -9831,6 +9851,11 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             <button id="pwa-gate-install" onclick="pwaGateInstall()" class="w-full text-sm font-bold px-4 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg">تثبيت التطبيق الآن</button>
             <button onclick="pwaGateLater()" class="w-full text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600">لاحقًا</button>
         </div>
+    </div>
+
+    <div id="app-toast" class="hidden fixed bottom-20 inset-x-3 z-[9998] bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl text-xs font-bold flex items-start gap-3" dir="rtl">
+        <div id="app-toast-text" class="flex-1 leading-6"></div>
+        <button onclick="document.getElementById('app-toast').classList.add('hidden')" class="shrink-0 bg-white/15 rounded-xl px-3 py-1.5">تمام</button>
     </div>
 </body>
 </html>
