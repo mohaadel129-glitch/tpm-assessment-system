@@ -5102,6 +5102,16 @@
             open: ['مفتوح', 'bg-amber-100 text-amber-700'],
             closed: ['مغلق', 'bg-emerald-100 text-emerald-700'],
         };
+        const TPM_KZ_COLORS = {'منفذ': 'bg-emerald-100 text-emerald-700', 'قيد التنفيذ': 'bg-blue-100 text-blue-700', 'تحت الدراسة': 'bg-amber-100 text-amber-700', 'مرفوض': 'bg-rose-100 text-rose-700'};
+        // حالة الكايزن: القيمة المختارة من القائمة، وللسجلات القديمة تُشتق من حالة الاعتماد (قيد المراجعة=تحت الدراسة، معتمد=قيد التنفيذ، مرفوض=مرفوض)
+        function tpmStatusBadge(it) {
+            if (typeof TPM_KIND !== 'undefined' && TPM_KIND === 'kaizen') {
+                const ex = it.extra || {};
+                const lbl = ex.kaizen_status || ({pending_review: 'تحت الدراسة', approved: 'قيد التنفيذ', rejected: 'مرفوض'})[it.status];
+                if (lbl) return [lbl, TPM_KZ_COLORS[lbl] || 'bg-slate-100 text-slate-600'];
+            }
+            return TPM_STATUS_NAMES[it.status] || [it.status, 'bg-slate-100 text-slate-600'];
+        }
         const TPM_MACHINE_STATUS = {
             running: ['شغالة', 'bg-emerald-100 text-emerald-700'],
             maintenance: ['في الصيانة', 'bg-amber-100 text-amber-700'],
@@ -5172,7 +5182,7 @@
             TPM_ITEMS = (await res.json()).items || [];
             if (!TPM_ITEMS.length) { box.innerHTML = '<p class="text-xs text-slate-400">لا توجد نماذج بعد — ابدأ بإضافة نموذج جديد.</p>'; return; }
             box.innerHTML = TPM_ITEMS.map(it => {
-                const st = TPM_STATUS_NAMES[it.status] || [it.status, 'bg-slate-100 text-slate-600'];
+                const st = tpmStatusBadge(it);
                 const no = (it.extra && it.extra.model_no) || it.tag_no || ('#' + it.id);
                 return `<div class="border border-slate-100 rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-blue-200 hover:shadow-md transition-all cursor-pointer" onclick="tpmShowDetail(${it.id})">
                     <div class="min-w-0">
@@ -5191,7 +5201,7 @@
             if (type === 'textarea') {
                 inner = `<textarea id="tpmf-${key}" rows="${opts.rows || 3}" class="${base}" placeholder="${opts.ph || ''}"></textarea>`;
             } else if (type === 'select') {
-                inner = `<select id="tpmf-${key}" class="${base}">${(opts.options || []).map(o => `<option value="${tpmEsc(o)}">${tpmEsc(o)}</option>`).join('')}</select>`;
+                inner = `<select id="tpmf-${key}" class="${base}">${(opts.options || []).map(o => `<option value="${tpmEsc(o)}">${o === '' ? '— تلقائي (حسب الاعتماد)' : tpmEsc(o)}</option>`).join('')}</select>`;
             } else if (type === 'people') {
                 inner = `<input id="tpmf-${key}" list="tpm-people-list" class="${base}${opts.readonly ? ' bg-slate-100 text-slate-600' : ''}" placeholder="${opts.ph || ''}" value="${tpmEsc(opts.value || '')}" ${opts.readonly ? 'readonly' : ''}>`;
             } else {
@@ -5315,6 +5325,7 @@
                         <select id="tpmf-activity" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5">${Object.values(TPM_KZ_ACT).map(a => `<option value="${a[0]}">${a[0]} — ${a[1]}</option>`).join('')}</select></label>
                 </div>
                 ${tpmInput('موضوع التحسين (Kaizen Theme)', 'title')}
+                ${tpmInput('حالة الكايزن', 'kaizen_status', 'select', {options: [''].concat(TPM_META.kaizen_statuses || [])})}
                 ${tpmInput('فكرة التحسين (KAIZEN Idea)', 'idea', 'textarea', {rows: 3})}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     ${tpmInput('المشكلة / الوضع الحالي', 'before_text', 'textarea', {rows: 3})}
@@ -5482,7 +5493,7 @@
             document.getElementById('tpm-form-wrap').classList.add('hidden');
             document.getElementById('tpm-detail-wrap').classList.remove('hidden');
             document.getElementById('tpm-back-btn').classList.remove('hidden');
-            const st = TPM_STATUS_NAMES[it.status] || [it.status, 'bg-slate-100 text-slate-600'];
+            const st = tpmStatusBadge(it);
             document.getElementById('tpm-detail-title').innerHTML = `${tpmEsc(it.title)} <span class="text-[10px] font-bold px-2.5 py-1 rounded-full ${st[1]}">${st[0]}</span>`;
             const rows = Object.entries(ex).filter(([k, v]) => v && !['images', 'teachers', 'lessons', 'team_members', 'whys'].includes(k) && typeof v !== 'object')
                 .map(([k, v]) => `<div class="flex justify-between gap-3 text-xs border-b border-slate-50 pb-1.5"><span class="text-slate-400 font-bold">${tpmEsc(TPM_FIELD_AR[k] || k)}</span><span class="text-slate-700 font-semibold text-left">${tpmEsc(v)}</span></div>`).join('');
@@ -5521,6 +5532,7 @@
         }
 
         const TPM_FIELD_AR = {
+            kaizen_status: 'حالة الكايزن',
             model_no: 'رقم النموذج', issuer: 'القائم بالإعداد', date: 'التاريخ', category: 'التصنيف',
             factory: 'المصنع', machine: 'الماكينة', machine_name: 'الماكينة', team: 'الفريق', body: 'الشرح',
             owner: 'صاحب الفكرة', department: 'الإدارة', idea: 'فكرة التحسين', before_text: 'المشكلة / الوضع الحالي',

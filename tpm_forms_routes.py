@@ -213,6 +213,7 @@ TEAMS = ["الصيانة الذاتية", "الصيانة المخططة", "ال
 TAG_TYPES = ["إنتاج", "صيانة", "5S", "سلامة وصحة مهنية"]
 SHIFTS = ["شبلانجة", "كفر شكر", "طوخ"]
 OPL_CLASSES = ["تحسين", "معرفة", "مشكلة"]
+KAIZEN_STATUSES = ["منفذ", "تحت الدراسة", "مرفوض", "قيد التنفيذ"]
 REPORT_TYPES = ["يومي", "أسبوعي", "شهري", "ربع سنوي", "نصف سنوي", "سنوي"]
 PHENOMENA = ["العيوب الطفيفة", "مصادر التلوث", "مصادر تالف الجودة", "الأماكن الغير آمنة",
              "الأماكن صعب الوصول إليها", "العناصر الغير ضرورية", "عدم تحقق الشروط الأساسية"]
@@ -317,6 +318,7 @@ def tpm_meta(user: Dict = Depends(get_current_any)):
         "tag_types": L["tag_types"],
         "shifts": L["shifts"],
         "opl_classes": L["opl_classes"],
+        "kaizen_statuses": L["kaizen_statuses"],
         "report_types": L["report_types"],
         "delay_reasons": L["delay_reasons"],
         "phenomena": L["phenomena"],

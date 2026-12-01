@@ -20,6 +20,7 @@ LIST_DEFS = {
     "shifts": ("الورديات (النماذج والتقارير)", "وردية التاج وتقرير متابعة الماكينات"),
     "delay_reasons": ("أسباب التأخير", "نموذج التاج"),
     "opl_classes": ("تصنيفات OPL", "نموذج OPL"),
+    "kaizen_statuses": ("حالات الكايزن", "حالة الاقتراح في نموذج الكايزن"),
     "teams": ("الفرق", "قائمة الفريق في نماذج إتقان"),
     "report_types": ("أنواع تقرير متابعة الماكينات", "تقرير متابعة حالة الماكينات"),
 }
@@ -29,7 +30,7 @@ def _defaults() -> Dict:
     import tpm_forms_routes as R
     return {
         "factories": list(R.FACTORIES), "tag_types": list(R.TAG_TYPES), "phenomena": list(R.PHENOMENA),
-        "shifts": list(R.SHIFTS), "delay_reasons": list(R.DELAY_REASONS), "opl_classes": list(R.OPL_CLASSES),
+        "shifts": list(R.SHIFTS), "delay_reasons": list(R.DELAY_REASONS), "opl_classes": list(R.OPL_CLASSES), "kaizen_statuses": list(R.KAIZEN_STATUSES),
         "teams": list(R.TEAMS), "report_types": list(R.REPORT_TYPES),
         "groups": [{"name": k, "losses": list(v)} for k, v in R.LOSS_GROUPS.items()],
         "loss_order": list(R.LOSS_ORDER),
