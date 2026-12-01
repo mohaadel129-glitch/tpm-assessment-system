@@ -4550,7 +4550,7 @@
             let pa = {config: {}, people: []};
             try {
                 const [r1, r2] = await Promise.all([apiFetch('/api/tpm-forms/page-access'), apiFetch('/api/tpm-forms/approvers')]);
-                if (r1.ok) pa.config = (await r1.json()).config || {};
+                if (r1.ok) { const c0 = (await r1.json()).config || {}; Object.keys(c0).forEach(k => { pa.config[k] = c0[k].map(x => (x && typeof x === 'object') ? x.sap_id : x); }); }
                 if (r2.ok) pa.people = (await r2.json()).people || [];
             } catch (e) {}
             PA_ADMIN = pa;
