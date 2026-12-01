@@ -52,6 +52,36 @@ def page_ok(conn, user: Dict, key: str) -> bool:
     return (not lst) or user.get("sap_id", "") in lst
 
 
+def get_page_edit(conn) -> Dict[str, list]:
+    """{مفتاح_الصفحة: [sap..]}: لو القائمة غير فاضية، التعديل/الإضافة للمذكورين وللأدمن المركزي فقط، والباقي قراءة فقط."""
+    try:
+        c = conn.cursor()
+        c.execute("SELECT value FROM site_settings WHERE key = 'page_edit'")
+        r = c.fetchone()
+        if r and r[0]:
+            d = json.loads(r[0])
+            if isinstance(d, dict):
+                return {k: [str(x) for x in v] for k, v in d.items() if isinstance(v, list) and v}
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+    return {}
+
+
+def edit_ok(conn, user: Dict, key: str) -> bool:
+    if _is_super(user):
+        return True
+    lst = get_page_edit(conn).get(key)
+    return (not lst) or user.get("sap_id", "") in lst
+
+
+def require_edit(conn, user: Dict, key: str):
+    if not edit_ok(conn, user, key):
+        raise HTTPException(status_code=403, detail="هذه الصفحة للقراءة فقط لحسابك.")
+
+
 def require_page(conn, user: Dict, key: str):
     if not page_ok(conn, user, key):
         raise HTTPException(status_code=403, detail="هذه الصفحة غير متاحة لحسابك.")
@@ -326,6 +356,7 @@ async def create_form(
     _g, _ = get_db()
     try:
         require_page(_g, user, "tpm_" + tbl)
+        require_edit(_g, user, "tpm_" + tbl)
     finally:
         _g.close()
     try:

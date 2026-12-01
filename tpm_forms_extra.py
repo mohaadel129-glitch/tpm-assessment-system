@@ -744,7 +744,7 @@ def delete_print_logo(slot: int, admin: Dict = Depends(get_current_super_admin))
 
 
 # ------------------------------------------------------------------ صلاحية الصفحات (قائمة سماح لكل صفحة)
-from tpm_forms_routes import get_page_access, page_ok, require_page, _is_super  # noqa: E402
+from tpm_forms_routes import get_page_access, get_page_edit, edit_ok, require_edit, page_ok, require_page, _is_super  # noqa: E402
 
 
 @router.get("/api/tpm-forms/page-access/me")
@@ -754,7 +754,9 @@ def page_access_me(user: Dict = Depends(get_current_any)):
         cfg = get_page_access(conn)
         sap = user.get("sap_id", "")
         sup = _is_super(user)
-        return {"restricted": {k: (sup or sap in v) for k, v in cfg.items()}}
+        ed = get_page_edit(conn)
+        return {"restricted": {k: (sup or sap in v) for k, v in cfg.items()},
+                "edit_restricted": {k: (sup or sap in v) for k, v in ed.items()}}
     finally:
         conn.close()
 
@@ -767,15 +769,16 @@ def page_access_get(admin: Dict = Depends(get_current_admin)):
         c = conn.cursor()
         c.execute("SELECT sap_id, name FROM users")
         names = {r[0]: r[1] for r in c.fetchall()}
-        return {"config": {k: [{"sap_id": s, "name": names.get(s, s)} for s in v] for k, v in cfg.items()}}
+        ed = get_page_edit(conn)
+        return {"config": {k: [{"sap_id": s, "name": names.get(s, s)} for s in v] for k, v in cfg.items()},
+                "edit_config": {k: [{"sap_id": s, "name": names.get(s, s)} for s in v] for k, v in ed.items()}}
     finally:
         conn.close()
 
 
-@router.post("/api/tpm-forms/page-access")
-def page_access_save(config: str = Form("{}"), admin: Dict = Depends(get_current_super_admin)):
+def _clean_acl(raw: str) -> Dict[str, list]:
     try:
-        d = json.loads(config)
+        d = json.loads(raw)
         assert isinstance(d, dict)
     except Exception:
         raise HTTPException(status_code=400, detail="صيغة غير صالحة.")
@@ -786,16 +789,27 @@ def page_access_save(config: str = Form("{}"), admin: Dict = Depends(get_current
             ids = [i for i in dict.fromkeys(ids) if i]
             if ids:
                 clean[str(k)[:60]] = ids
+    return clean
+
+
+@router.post("/api/tpm-forms/page-access")
+def page_access_save(config: str = Form("{}"), edit_config: str = Form(""), admin: Dict = Depends(get_current_super_admin)):
+    clean = _clean_acl(config)
+    clean_edit = _clean_acl(edit_config) if edit_config else None
     conn, is_pg = get_db()
     try:
         p = _ph(is_pg)
         c = conn.cursor()
-        c.execute(f"INSERT INTO site_settings (key, value) VALUES ({p}, {p}) ON CONFLICT (key) DO UPDATE SET value = {p}",
-                  ("page_access", json.dumps(clean, ensure_ascii=False), json.dumps(clean, ensure_ascii=False)))
+        sql = f"INSERT INTO site_settings (key, value) VALUES ({p}, {p}) ON CONFLICT (key) DO UPDATE SET value = {p}"
+        j = json.dumps(clean, ensure_ascii=False)
+        c.execute(sql, ("page_access", j, j))
+        if clean_edit is not None:
+            j2 = json.dumps(clean_edit, ensure_ascii=False)
+            c.execute(sql, ("page_edit", j2, j2))
         conn.commit()
     finally:
         conn.close()
-    return {"status": "success", "config": clean}
+    return {"status": "success", "config": clean, "edit_config": clean_edit}
 
 
 # ------------------------------------------------------------------ تقرير متابعة حالة الماكينات (مطابق لملف المستخدم)
@@ -834,7 +848,7 @@ def mf_meta(user: Dict = Depends(get_current_any)):
 
 
 @router.post("/api/tpm-forms/machine-follow")
-def mf_save(payload: str = Form(...), user: Dict = Depends(get_current_any)):
+def mf_save(payload: str = Form(...), report_id: int = Form(0), user: Dict = Depends(get_current_any)):
     try:
         d = json.loads(payload)
     except Exception:
@@ -855,8 +869,18 @@ def mf_save(payload: str = Form(...), user: Dict = Depends(get_current_any)):
     conn, is_pg = get_db()
     try:
         require_page(conn, user, "tpm_machines")
+        require_edit(conn, user, "tpm_machines")
         p = "%s" if is_pg else "?"
         c = conn.cursor()
+        if report_id:
+            c.execute(f"SELECT id FROM machine_follow WHERE id = {p}", (report_id,))
+            if not c.fetchone():
+                raise HTTPException(status_code=404, detail="التقرير غير موجود.")
+            c.execute(f"UPDATE machine_follow SET report_date={p}, report_type={p}, factory={p}, shift={p}, supervisor={p}, rows_json={p} WHERE id={p}",
+                      (str(d.get("date") or "")[:10], d["report_type"], d["factory"], d["shift"], str(d.get("supervisor", ""))[:120],
+                       json.dumps(rows, ensure_ascii=False), report_id))
+            conn.commit()
+            return {"status": "success", "id": report_id, "report_no": str(report_id), "rows": len(rows), "updated": True}
         date = str(d.get("date") or cairo_now().strftime("%Y-%m-%d"))[:10]
         cols = "(report_date, report_type, factory, shift, supervisor, rows_json, created_by)"
         vals = (date, d["report_type"], d["factory"], d["shift"], str(d.get("supervisor", ""))[:120],

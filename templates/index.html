@@ -4547,10 +4547,10 @@
             if (maintenance && mToggle) mToggle.checked = maintenance.enabled;
 
             const listCont = document.getElementById('feature-flags-list');
-            let pa = {config: {}, people: []};
+            let pa = {config: {}, edit: {}, people: []};
             try {
                 const [r1, r2] = await Promise.all([apiFetch('/api/tpm-forms/page-access'), apiFetch('/api/tpm-forms/approvers')]);
-                if (r1.ok) { const c0 = (await r1.json()).config || {}; Object.keys(c0).forEach(k => { pa.config[k] = c0[k].map(x => (x && typeof x === 'object') ? x.sap_id : x); }); }
+                if (r1.ok) { const j1 = await r1.json(); const norm = (src, dst) => Object.keys(src || {}).forEach(k => { dst[k] = src[k].map(x => (x && typeof x === 'object') ? x.sap_id : x); }); norm(j1.config, pa.config); norm(j1.edit_config, pa.edit); }
                 if (r2.ok) pa.people = (await r2.json()).people || [];
             } catch (e) {}
             PA_ADMIN = pa;
@@ -4569,33 +4569,39 @@
             `).join('') + '<datalist id="pa-people">' + pa.people.map(p => `<option value="${tpmEsc(p.name)} — ${tpmEsc(p.sap_id)}">`).join('') + '</datalist>';
             flags.filter(f => f.key !== 'maintenance_mode').forEach(f => paRender(f.key));
         }
-        let PA_ADMIN = {config: {}, people: []};
+        let PA_ADMIN = {config: {}, edit: {}, people: []};
         function paRender(key) {
             const box = document.getElementById('pa-box-' + key);
             if (!box) return;
-            const cur = PA_ADMIN.config[key] || [];
             const nm = s => ((PA_ADMIN.people || []).find(p => p.sap_id === s) || {}).name || s;
-            box.innerHTML = `<p class="text-[10px] font-bold text-slate-500">${cur.length ? 'مقيّدة: تظهر للمذكورين فقط (والأدمن المركزي)' : 'مفتوحة للجميع (أضف أسماء لتقييدها)'}</p>
-                <div class="flex flex-wrap gap-1.5 mt-1">${cur.map(s => `<span class="inline-flex items-center gap-1 bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-bold rounded-full px-2.5 py-1">${tpmEsc(nm(s))}<button type="button" onclick="paRemove('${key}','${tpmEsc(s)}')" class="text-blue-400">×</button></span>`).join('')}</div>
-                <div class="flex gap-2 mt-1.5"><input list="pa-people" id="pa-in-${key}" placeholder="اسم أو ساب" class="flex-1 min-w-0 text-xs border border-slate-200 rounded-xl px-3 py-2">
-                <button type="button" onclick="paAdd('${key}')" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-100">إضافة</button></div>`;
+            const section = (mode, title, hint, cfg) => {
+                const cur = cfg[key] || [];
+                return `<p class="text-[10px] font-bold text-slate-500 mt-2">${title}: ${cur.length ? 'للمذكورين فقط (والأدمن المركزي)' : hint}</p>
+                <div class="flex flex-wrap gap-1.5 mt-1">${cur.map(s => `<span class="inline-flex items-center gap-1 bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-bold rounded-full px-2.5 py-1">${tpmEsc(nm(s))}<button type="button" onclick="paRemove('${mode}','${key}','${tpmEsc(s)}')" class="text-blue-400">×</button></span>`).join('')}</div>
+                <div class="flex gap-2 mt-1.5"><input list="pa-people" id="pa-in-${mode}-${key}" placeholder="اسم أو ساب" class="flex-1 min-w-0 text-xs border border-slate-200 rounded-xl px-3 py-2">
+                <button type="button" onclick="paAdd('${mode}','${key}')" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-100">إضافة</button></div>`;
+            };
+            box.innerHTML = section('view', 'من يفتح الصفحة', 'مفتوحة للجميع', PA_ADMIN.config) + section('edit', 'من يعدّل ويضيف', 'الكل يعدّل (الباقي قراءة فقط لما تضيف أسماء)', PA_ADMIN.edit);
         }
         async function paSave() {
-            const fd = new FormData(); fd.append('config', JSON.stringify(PA_ADMIN.config || {}));
+            const fd = new FormData(); fd.append('config', JSON.stringify(PA_ADMIN.config || {})); fd.append('edit_config', JSON.stringify(PA_ADMIN.edit || {}));
             const res = await apiFetch('/api/tpm-forms/page-access', { method: 'POST', body: fd });
             if (!res.ok) alert('تعذّر الحفظ (الأدمن المركزي فقط).');
         }
-        function paAdd(key) {
-            const v = (document.getElementById('pa-in-' + key).value || '').trim();
+        function paCfg(mode) { return mode === 'edit' ? PA_ADMIN.edit : PA_ADMIN.config; }
+        function paAdd(mode, key) {
+            const v = (document.getElementById(`pa-in-${mode}-${key}`).value || '').trim();
             if (!v) return;
             const sap = (v.split('—')[1] || '').trim() || ((PA_ADMIN.people || []).find(p => p.name === v || p.sap_id === v) || {}).sap_id;
             if (!sap) { alert('اختر الاسم من القائمة.'); return; }
-            const arr = PA_ADMIN.config[key] = (PA_ADMIN.config[key] || []);
+            const cfg = paCfg(mode);
+            const arr = cfg[key] = (cfg[key] || []);
             if (!arr.includes(sap)) arr.push(sap);
             paRender(key); paSave();
         }
-        function paRemove(key, sap) {
-            PA_ADMIN.config[key] = (PA_ADMIN.config[key] || []).filter(s => s !== sap);
+        function paRemove(mode, key, sap) {
+            const cfg = paCfg(mode);
+            cfg[key] = (cfg[key] || []).filter(s => s !== sap);
             paRender(key); paSave();
         }
 
@@ -4651,11 +4657,13 @@
         loadAndApplyFeatureFlags();
 
         // ---- صفحات مقيّدة بقائمة سماح (يديرها الأدمن المركزي من التحكم بالمنصة) ----
-        let PAGE_ACCESS = {};
+        let PAGE_ACCESS = {}, PAGE_EDIT = {};
+        function canEditPage(key) { return PAGE_EDIT[key] !== false; }
         async function loadPageAccess() {
             try {
                 const r = await apiFetch('/api/tpm-forms/page-access/me');
-                PAGE_ACCESS = r.ok ? ((await r.json()).restricted || {}) : {};
+                const j = r.ok ? await r.json() : {};
+                PAGE_ACCESS = j.restricted || {}; PAGE_EDIT = j.edit_restricted || {};
             } catch (e) { PAGE_ACCESS = {}; }
         }
         function pageAllowed(key) { return PAGE_ACCESS[key] !== false; }
@@ -5140,16 +5148,29 @@
                     <label class="text-[11px] font-bold text-slate-500">المشرف<select id="mf-sup" class="${inp}"><option value="">اختر</option>${m.supervisors.map(x => `<option>${tpmEsc(x.name)}</option>`).join('')}</select></label>
                 </div>
                 <div id="mf-rows" class="space-y-2"></div>
-                <button onclick="tpmMfAddRow()" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700">+ صف</button>
-                <div class="flex flex-wrap gap-2">
-                    <button onclick="tpmMfSave()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white">حفظ</button>
-                    <button onclick="TPM_MF=null;tpmMfRender()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700">مسح الحقول</button>
-                    <input id="mf-search" placeholder="رقم التقرير" class="text-xs border border-slate-200 rounded-xl px-3 py-2 w-28">
-                    <button onclick="tpmMfSearch()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700">بحث</button>
-                </div>
+                <div id="mf-actions" class="flex flex-wrap gap-2"></div>
                 <p class="text-[10px] text-slate-400 font-bold">آخر تاريخ تسجيل: ${tpmEsc(m.last_date || '-')} · عدد التقارير: ${m.count}</p>
             </div>`;
-            TPM_MF_ROWS = [];
+            TPM_MF_ROWS = []; TPM_MF_EDIT_ID = 0; tpmMfActions('new');
+        }
+        let TPM_MF_EDIT_ID = 0;
+        function tpmMfActions(mode) {
+            const box = document.getElementById('mf-actions');
+            const b = (cls, fn, lab) => `<button onclick="${fn}" class="text-xs font-bold px-4 py-2.5 rounded-xl ${cls}">${lab}</button>`;
+            const gray = 'bg-slate-100 text-slate-700', blue = 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white';
+            const ce = canEditPage('tpm_machines');
+            let h = '';
+            if (mode === 'view') {
+                h += ce ? b(blue, 'tpmMfUnlock()', 'تعديل') : '<span class="text-[11px] font-bold text-slate-400 self-center">للقراءة فقط</span>';
+                h += b(gray, 'TPM_MF=null;tpmMfRender()', 'تقرير جديد');
+            } else if (mode === 'edit') {
+                h += b(blue, 'tpmMfSave()', 'حفظ التعديل') + b(gray, 'tpmMfSearchById()', 'إلغاء');
+            } else {
+                if (ce) h += b(gray, 'tpmMfAddRow()', '+ صف') + b(blue, 'tpmMfSave()', 'حفظ') + b(gray, 'TPM_MF=null;tpmMfRender()', 'مسح الحقول');
+                else h += '<span class="text-[11px] font-bold text-slate-400 self-center">للقراءة فقط</span>';
+            }
+            h += '<input id="mf-search" placeholder="رقم التقرير" class="text-xs border border-slate-200 rounded-xl px-3 py-2 w-28">' + b(gray, 'tpmMfSearch()', 'بحث');
+            box.innerHTML = h;
         }
         function tpmMfFactory() {
             const f = document.getElementById('mf-factory').value;
@@ -5198,28 +5219,44 @@
         async function tpmMfSave() {
             tpmMfRead();
             const v = id => document.getElementById(id).value;
+            const rid = TPM_MF_EDIT_ID || 0;
             const payload = {date: v('mf-date'), report_type: v('mf-type'), factory: v('mf-factory'), shift: v('mf-shift'), supervisor: v('mf-sup'), rows: TPM_MF_ROWS};
-            const fd = new FormData(); fd.append('payload', JSON.stringify(payload));
+            const fd = new FormData(); fd.append('payload', JSON.stringify(payload)); fd.append('report_id', rid);
             const res = await apiFetch('/api/tpm-forms/machine-follow', { method: 'POST', body: fd });
             const d = await res.json().catch(() => ({}));
             if (!res.ok) { alert(d.detail || 'تعذّر الحفظ.'); return; }
-            alert(`تم حفظ التقرير رقم ${d.report_no}.`);
-            TPM_MF = null; tpmMfRender();
+            alert(d.updated ? `تم حفظ التعديل على التقرير رقم ${d.report_no}.` : `تم حفظ التقرير رقم ${d.report_no}.`);
+            TPM_MF = null; await tpmMfRender();
         }
+        let TPM_MF_LAST = null;
         async function tpmMfSearch() {
             const no = document.getElementById('mf-search').value.trim();
             if (!no) return;
             const res = await apiFetch('/api/tpm-forms/machine-follow/search?no=' + encodeURIComponent(no));
             const d = await res.json().catch(() => ({}));
             if (!res.ok) { alert(d.detail || 'لا يوجد تقرير.'); return; }
-            const ck = Object.entries(TPM_MF.checks);
-            document.getElementById('tpm-mach-body').innerHTML = `<div class="space-y-2">
-                <button onclick="tpmMfRender()" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-slate-100">رجوع</button>
-                <p class="text-sm font-bold text-slate-800">تقرير رقم ${tpmEsc(d.report_no)} · ${tpmEsc(d.type)} · ${tpmEsc(d.factory)} · ${tpmEsc(d.shift)}</p>
-                <p class="text-[11px] text-slate-500 font-bold">${tpmEsc(d.date)} · المشرف: ${tpmEsc(d.supervisor || '-')}</p>
-                ${d.rows.map(r => `<div class="border border-slate-100 rounded-2xl p-3 text-[11px] space-y-1"><p class="font-bold text-slate-800">${tpmEsc(r.machine)} · ${tpmEsc(r.name)} (${tpmEsc(r.sap)})</p>
-                ${ck.map(([k, lab]) => `<p class="${r[k] === 'تم' ? 'text-emerald-600' : 'text-rose-500'} font-semibold">${lab}: ${r[k]}</p>`).join('')}${r.notes ? `<p class="text-slate-500">${tpmEsc(r.notes)}</p>` : ''}</div>`).join('')}</div>`;
+            TPM_MF_LAST = d;
+            TPM_MF = null; await tpmMfRender(); tpmMfLoad(d);
         }
+        function tpmMfSearchById() { if (TPM_MF_LAST) { TPM_MF = null; tpmMfRender().then(() => tpmMfLoad(TPM_MF_LAST)); } }
+        function tpmMfLock(lock) {
+            document.querySelectorAll('#view-tpm-forms #mf-no ~ *, #mf-rows input, #mf-rows select').forEach(() => {});
+            ['mf-date', 'mf-type', 'mf-factory', 'mf-sup', 'mf-shift'].forEach(id => { document.getElementById(id).disabled = lock; });
+            document.querySelectorAll('#mf-rows input, #mf-rows select').forEach(el => { el.disabled = lock; });
+        }
+        function tpmMfLoad(d) {
+            const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+            document.getElementById('mf-no').value = d.report_no;
+            set('mf-date', d.date); set('mf-type', d.type); set('mf-factory', d.factory); set('mf-shift', d.shift);
+            const sup = document.getElementById('mf-sup');
+            if (d.supervisor && ![...sup.options].some(o => o.value === d.supervisor)) sup.add(new Option(d.supervisor, d.supervisor));
+            sup.value = d.supervisor || '';
+            TPM_MF_ROWS = d.rows.map(r => { const o = {machine: r.machine, sap: r.sap, name: r.name, notes: r.notes}; Object.keys(TPM_MF.checks).forEach(k => { o[k] = r[k] === 'تم'; }); return o; });
+            TPM_MF_EDIT_ID = d.id;
+            tpmMfDraw(); tpmMfLock(true); tpmMfActions('view');
+            document.getElementById('mf-search').value = d.report_no;
+        }
+        function tpmMfUnlock() { tpmMfLock(false); tpmMfActions('edit'); document.getElementById('mf-search').value = ''; }
         let TPM_MF_SUM_HTML = '';
         async function tpmMfSummary() {
             const body = document.getElementById('tpm-mach-body');
