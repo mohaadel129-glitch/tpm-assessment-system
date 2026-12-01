@@ -1450,14 +1450,20 @@
             </div>
 
             <!-- و. إدارة المستخدمين وأذونات الإعادة -->
-            <div id="admin-tab-users" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-5">
-                <div class="flex justify-between items-center border-b pb-3">
-                    <h3 class="text-lg font-bold text-slate-800"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> إدارة المشتركين وأذونات إعادة الامتحان</h3>
-                    <button onclick="downloadUsersTemplate()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-1.5 rounded-xl font-bold"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> تنزيل قالب شيت المستخدمين</button>
+            <div id="admin-tab-users" class="admin-tab-panel hidden space-y-4">
+                <div class="rounded-3xl p-5 text-white bg-gradient-to-l from-slate-800 via-slate-800 to-indigo-900 shadow-xl shadow-slate-300/40 flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
+                    <div class="min-w-0 flex-1"><h3 class="text-base sm:text-lg font-bold">إدارة المشتركين وأذونات إعادة الامتحان</h3><p class="text-[11px] text-slate-300 leading-snug">إضافة، استيراد، بحث وتعديل المشتركين. افتح أي قسم من العنوان.</p></div>
                 </div>
-
-                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                    <h4 class="text-xs font-bold text-slate-700">إضافة مستخدم فردي:</h4>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-blue-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">إضافة مستخدم فردي</span><span class="block text-[11px] text-slate-500 leading-snug">رقم SAP والاسم والدور والإدارة وكلمة المرور</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
+                    
                     <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
                         <input type="text" id="adm-u-sap" placeholder="رقم SAP" class="px-3 py-2.5 border border-slate-200 bg-slate-50/60 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-all">
                         <input type="text" id="adm-u-name" placeholder="الاسم ثلاثي" class="px-3 py-2.5 border border-slate-200 bg-slate-50/60 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-all">
@@ -1467,20 +1473,35 @@
                     </div>
                     <button onclick="addSingleUser()" class="bg-gradient-to-r from-slate-700 to-slate-900 hover:from-slate-800 hover:to-black text-white px-4 py-2 rounded-xl font-bold text-xs">حفظ المستخدم</button>
                 </div>
-
-                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                    <h4 class="text-xs font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> استيراد المشتركين من شيت إكسل (دفعة واحدة):</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-emerald-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">استيراد من شيت إكسل</span><span class="block text-[11px] text-slate-500 leading-snug">نزّل القالب، املأه، وارفعه دفعة واحدة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <button onclick="downloadUsersTemplate()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-1.5 rounded-xl font-bold"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> تنزيل قالب شيت المستخدمين</button><div class="space-y-3">
+                    
                     <p class="text-[11px] text-slate-500">نزّل القالب أولاً من الزر أعلى الصفحة، املأ الأعمدة (الاسم / رقم الساب / الباسورد / الدور / الإدارة) ثم ارفع الملف هنا. لو رقم الساب موجود بالفعل هيتم تحديث بياناته تلقائيًا.</p>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                         <input type="file" id="adm-users-excel-file" accept=".xlsx,.xls" class="flex-1 px-3 py-2.5 border border-slate-200 bg-white rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 transition-all">
                         <button onclick="uploadUsersExcel()" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap">رفع واستيراد الملف</button>
                     </div>
                 </div>
-
-                <div class="relative">
+                    </div>
+                </details>
+                <details open  class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">قائمة المشتركين</span><span class="block text-[11px] text-slate-500 leading-snug">بحث وتعديل وإعادة امتحان وكلمات المرور</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="relative">
                     <input type="text" id="adm-users-search" oninput="filterAdminUsersTable()" placeholder="بحث برقم SAP أو الاسم..." class="w-full px-3 py-2.5 border border-slate-200 bg-white rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 transition-all">
-                </div>
-                <div class="overflow-x-auto max-h-64">
+                </div><div class="overflow-x-auto max-h-64">
                     <table class="w-full text-right border-collapse text-xs">
                         <thead class="bg-slate-50/95 backdrop-blur text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 border-b-2 border-slate-200">
                             <tr>
@@ -1497,26 +1518,42 @@
                         <tbody id="adm-users-table-body" class="divide-y"></tbody>
                     </table>
                 </div>
+                    </div>
+                </details>
             </div>
 
             <!-- ز. إدارة الفرق -->
-            <div id="admin-tab-teams" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
-                <div class="flex justify-between items-center border-b pb-2 flex-wrap gap-2">
-                    <h3 class="text-lg font-bold text-slate-800"><svg class="ic" aria-hidden="true"><use href="#i-puzzle"/></svg> إدارة الفرق</h3>
-                    <button onclick="openTeamOrgChartModal()" class="text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-700 px-3 py-1.5 rounded-full transition-all"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> هيكل الفريق</button>
+            <div id="admin-tab-teams" class="admin-tab-panel hidden space-y-4">
+                <div class="rounded-3xl p-5 text-white bg-gradient-to-l from-slate-800 via-slate-800 to-indigo-900 shadow-xl shadow-slate-300/40 flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-puzzle"/></svg></span>
+                    <div class="min-w-0 flex-1"><h3 class="text-base sm:text-lg font-bold">إدارة الفرق</h3><p class="text-[11px] text-slate-300 leading-snug">أنشئ الفرق وراجع أعضاء كل فريق ومهامهم.</p></div>
                 </div>
-                <p class="text-[11px] text-slate-500">أنشئ الفرق هنا، ثم خصّص فريق كل مستخدم ومهمته داخل الفريق من تبويب "إدارة المشتركين" (حتى فريقين لكل فرد كحد أقصى). يمكنك أيضاً إتاحة امتحان معين لفريق محدد فقط من تبويب "إنشاء دورة جديدة".</p>
-                <div class="flex flex-col sm:flex-row gap-2">
+                <details open  class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-cyan-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">إنشاء فريق وقائمة الفرق</span><span class="block text-[11px] text-slate-500 leading-snug">أضف فريقًا جديدًا واعرض الهيكل التنظيمي</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <button onclick="openTeamOrgChartModal()" class="text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-700 px-3 py-1.5 rounded-full transition-all"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> هيكل الفريق</button><p class="text-[11px] text-slate-500">أنشئ الفرق هنا، ثم خصّص فريق كل مستخدم ومهمته داخل الفريق من تبويب "إدارة المشتركين" (حتى فريقين لكل فرد كحد أقصى). يمكنك أيضاً إتاحة امتحان معين لفريق محدد فقط من تبويب "إنشاء دورة جديدة".</p><div class="flex flex-col sm:flex-row gap-2">
                     <input type="text" id="adm-team-name" placeholder="اسم الفريق الجديد (مثال: فريق الصيانة الوقائية)" class="flex-1 px-3 py-2.5 border border-slate-200 bg-slate-50/60 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-all">
                     <button onclick="addTeam()" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all shadow-md shadow-blue-200 hover:-translate-y-0.5"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> إضافة فريق</button>
-                </div>
-                <div id="adm-teams-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
-
-                <div class="border-t pt-4 flex justify-between items-center">
-                    <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> عرض كل الفرق وأعضائها</h4>
+                </div><div id="adm-teams-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">الفرق وأعضاؤها</span><span class="block text-[11px] text-slate-500 leading-snug">عرض كل فريق وأعضائه</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="border-t pt-4 flex justify-between items-center">
+                    
                     <button onclick="loadTeamsRoster()" class="text-xs font-bold text-blue-600 hover:underline"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث العرض</button>
-                </div>
-                <div id="adm-teams-roster" class="space-y-3"></div>
+                </div><div id="adm-teams-roster" class="space-y-3"></div>
+                    </div>
+                </details>
             </div>
 
             <!-- حالة العمل اليومية والورديات (رفع Excel) -->
@@ -1591,15 +1628,20 @@
             </div>
 
             <!-- إدارة بنود تقييم الأعضاء + متابعة التقييمات -->
-            <div id="admin-tab-eval-criteria" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-5">
-                <div class="border-b pb-2">
-                    <h3 class="text-lg font-bold text-slate-800"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> بنود تقييم أعضاء الفرق</h3>
-                    <p class="text-[11px] text-slate-500 mt-1">معايير التقييم (إجمالي 100 درجة) يقيّم بها قادة الفرق أعضاءهم شهريًا، وبنود المخالفات الستة من «اللائحة الخاصة بفرق الصيانة الذاتية» تُتتبَّع ويُخصم جزاؤها تلقائيًا من درجة الشهر. عدّل أو عطّل أو أضف ما يُعتمد.</p>
+            <div id="admin-tab-eval-criteria" class="admin-tab-panel hidden space-y-4">
+                <div class="rounded-3xl p-5 text-white bg-gradient-to-l from-slate-800 via-slate-800 to-indigo-900 shadow-xl shadow-slate-300/40 flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span>
+                    <div class="min-w-0 flex-1"><h3 class="text-base sm:text-lg font-bold">بنود تقييم أعضاء الفرق</h3><p class="text-[11px] text-slate-300 leading-snug">معايير التقييم (إجمالي 100 درجة) والاعتماد والفترات والمخالفات.</p></div>
                 </div>
-
-                <!-- إضافة بند جديد -->
-                <div class="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-                    <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> إضافة بند جديد</h4>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-blue-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">إضافة بند جديد</span><span class="block text-[11px] text-slate-500 leading-snug">معيار تقييم أو بند مخالفات</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
+                    
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input type="text" id="eval-crit-new-title" placeholder="عنوان البند (مثال: الالتزام بمعايير السلامة)" class="sm:col-span-2 px-3 py-2.5 border border-slate-200 bg-white rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 transition-all">
                         <div class="flex gap-2">
@@ -1614,22 +1656,44 @@
                     <button onclick="addEvalCriteria()" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all shadow-md shadow-blue-200 hover:-translate-y-0.5">إضافة البند</button>
                     <p id="eval-crit-msg" class="text-xs font-semibold"></p>
                 </div>
-
-                <div id="eval-criteria-list" class="space-y-2.5"></div>
-
-                <!-- اعتماد التقييمات (دورة مراجعة الإدارة) -->
-                <div class="border-t pt-4 space-y-3">
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-amber-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">بنود التقييم الحالية</span><span class="block text-[11px] text-slate-500 leading-snug">عرض وتعديل البنود</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div id="eval-criteria-list" class="space-y-2.5"></div>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-emerald-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">اعتماد التقييمات</span><span class="block text-[11px] text-slate-500 leading-snug">تقييمات القادة تنتظر اعتماد الإدارة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
                     <div class="flex justify-between items-center">
-                        <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> اعتماد التقييمات</h4>
+                        
                         <button onclick="loadPendingEvalsAdmin()" class="text-xs font-bold text-blue-600 hover:underline"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث</button>
                     </div>
                     <p class="text-[11px] text-slate-400 font-semibold">أي تقييم جديد من القادة يصل هنا أولًا — لا يظهر للعضو إلا بعد الاعتماد. الرفض يعيده للقائد بملاحظتك.</p>
                     <div id="eval-pending-list" class="space-y-2.5"></div>
                 </div>
-
-                <!-- عضو الشهر -->
-                <div class="border-t pt-4 space-y-3">
-                    <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> شهادة عضو الشهر</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-amber-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">شهادة عضو الشهر</span><span class="block text-[11px] text-slate-500 leading-snug">إصدار شهادة عضو الشهر</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
+                    
                     <p class="text-[11px] text-slate-400 font-semibold">تُصدر تلقائيًا في أول أيام الشهر الجديد عن الشهر السابق، وتقدر تصدرها يدويًا لأي فترة — تُمنح لأعلى صافي تقييم معتمد.</p>
                     <div class="flex flex-wrap items-center gap-2">
                         <input type="month" id="motm-period" onchange="checkMemberOfMonth()" class="border border-slate-200 px-3 py-2 rounded-xl text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-blue-400">
@@ -1637,49 +1701,90 @@
                         <span id="motm-status" class="text-[11px] font-bold text-slate-500"></span>
                     </div>
                 </div>
-
-                <!-- قفل الفترات -->
-                <div class="border-t pt-4 space-y-3">
-                    <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> قفل فترات التقييم</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-slate-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">قفل فترات التقييم</span><span class="block text-[11px] text-slate-500 leading-snug">الفترة المقفولة لا تقبل تعديلات</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
+                    
                     <p class="text-[11px] text-slate-400 font-semibold">الفترة المقفولة لا تقبل تقييمات أو مخالفات أو تعديلات جديدة — استخدمه بعد اعتماد نتائج الشهر.</p>
                     <div id="eval-periods-list" class="space-y-2"></div>
                 </div>
-
-                <!-- خطط التطوير عبر الفرق -->
-                <div class="border-t pt-4 space-y-3">
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">خطط التطوير عبر الفرق</span><span class="block text-[11px] text-slate-500 leading-snug">تُنشأ عند تكرار مخالفة نفس البند</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
                     <div class="flex justify-between items-center">
-                        <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> خطط التطوير عبر الفرق</h4>
+                        
                         <button onclick="loadDevActionsAdmin()" class="text-xs font-bold text-blue-600 hover:underline"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث</button>
                     </div>
                     <p class="text-[11px] text-slate-400 font-semibold">تُنشأ تلقائيًا عند تكرار مخالفة نفس البند (من ثاني مرة) مع اقتراح تدريب من مصفوفة المهارات.</p>
                     <div id="dev-actions-admin-list" class="space-y-2"></div>
                 </div>
-
-                <div class="border-t pt-4 space-y-3">
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-cyan-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">أحدث التقييمات عبر الفرق</span><span class="block text-[11px] text-slate-500 leading-snug">آخر التقييمات المسجّلة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
                     <div class="flex justify-between items-center">
-                        <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> أحدث التقييمات عبر الفرق</h4>
+                        
                         <button onclick="loadEvalOverviewAdmin()" class="text-xs font-bold text-blue-600 hover:underline"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث</button>
                     </div>
                     <div id="eval-overview-list" class="space-y-2.5"></div>
                 </div>
-
-                <div class="border-t pt-4 space-y-3">
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-rose-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">سجل المخالفات عبر الفرق</span><span class="block text-[11px] text-slate-500 leading-snug">كل المخالفات المسجّلة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
                     <div class="flex justify-between items-center">
-                        <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg> سجل المخالفات عبر الفرق</h4>
+                        
                         <button onclick="loadViolationsOverviewAdmin()" class="text-xs font-bold text-blue-600 hover:underline"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث</button>
                     </div>
                     <div id="violations-overview-list" class="space-y-2.5"></div>
                 </div>
+                    </div>
+                </details>
             </div>
 
             <!-- ط. لوحة التحليلات -->
-            <div id="admin-tab-analytics" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-5">
-                <div class="flex justify-between items-center border-b pb-2">
-                    <h3 class="text-lg font-bold text-slate-800"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg> لوحة التحليلات العامة</h3>
-                    <button onclick="loadAnalytics()" class="text-xs font-bold text-blue-600 hover:underline"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث</button>
+            <div id="admin-tab-analytics" class="admin-tab-panel hidden space-y-4">
+                <div class="rounded-3xl p-5 text-white bg-gradient-to-l from-slate-800 via-slate-800 to-indigo-900 shadow-xl shadow-slate-300/40 flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span>
+                    <div class="min-w-0 flex-1"><h3 class="text-base sm:text-lg font-bold">لوحة التحليلات العامة</h3><p class="text-[11px] text-slate-300 leading-snug">مؤشرات الأداء، إتقان، المقارنات، التقارير ونتائج الامتحانات.</p></div><button onclick="loadAnalytics();loadItqanAnalytics()" class="shrink-0 text-xs font-bold bg-white/15 hover:bg-white/25 text-white px-3 py-2 rounded-xl"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> تحديث</button>
                 </div>
-
-                <!-- مؤشر صحة TPM المركّب -->
+                <details open id="an-itqan" class="ctl-sec group rounded-2xl border border-indigo-200 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">إتقان: النماذج والأهداف والتاجات</span><span class="block text-[11px] text-slate-500 leading-snug">OPL، كايزن، لماذا-لماذا، اعرف لماذا، تاجات، متابعة الماكينات</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="flex items-center gap-2"><label class="text-[11px] font-bold text-slate-500">الشهر</label><input type="month" id="an-itqan-month" onchange="loadItqanAnalytics()" class="border border-slate-200 px-3 py-2 rounded-xl text-xs bg-white"></div>
+                        <div id="an-itqan-body" class="space-y-3"><p class="text-xs text-slate-400">جارِ التحميل...</p></div>
+                    </div>
+                </details>
                 <div class="bg-gradient-to-l from-blue-600 to-cyan-600 rounded-3xl p-5 text-white space-y-3 shadow-lg shadow-blue-200">
                     <div class="flex flex-wrap justify-between items-center gap-3">
                         <div>
@@ -1696,9 +1801,14 @@
                     </div>
                     <div id="health-teams" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
                 </div>
-
-                <!-- مقارنة الفرق + ترتيب الأعضاء -->
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-blue-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">مقارنة الفرق وترتيب الأعضاء</span><span class="block text-[11px] text-slate-500 leading-snug">نفس الفترة، وأعلى صافي تقييم</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <div class="space-y-2">
                         <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> مقارنة الفرق (نفس الفترة)</h4>
                         <div id="teams-compare-list" class="space-y-2"></div>
@@ -1708,10 +1818,17 @@
                         <div id="members-leaderboard" class="space-y-1.5"></div>
                     </div>
                 </div>
-
-                <!-- التقارير والتصدير -->
-                <div class="border border-slate-200 rounded-2xl p-4 space-y-3 bg-slate-50/60">
-                    <h4 class="text-sm font-bold text-slate-700"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> التقارير الإدارية والتصدير</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-slate-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">التقارير الإدارية والتصدير</span><span class="block text-[11px] text-slate-500 leading-snug">تقرير شهري PDF وتصدير Excel</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="space-y-3">
+                    
                     <div class="flex flex-wrap items-center gap-2">
                         <input type="month" id="report-period" class="border border-slate-200 px-3 py-2 rounded-xl text-xs bg-white outline-none focus:ring-2 focus:ring-blue-400">
                         <button onclick="downloadMonthlyReport()" class="bg-gradient-to-r from-slate-700 to-slate-900 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all shadow-md hover:-translate-y-0.5"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> التقرير الشهري المجمع PDF</button>
@@ -1725,8 +1842,16 @@
                         <span class="text-[10px] text-slate-400 font-bold">التقييمات والمخالفات تُصدَّران لفترة التقرير المحددة أعلاه (أو الكل لو فاضية)</span>
                     </div>
                 </div>
-
-                <div class="p-3.5 bg-blue-50/60 rounded-2xl border border-blue-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    </div>
+                </details>
+                <details open  class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-emerald-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">نتائج الامتحانات: تصفية وملخص</span><span class="block text-[11px] text-slate-500 leading-snug">الإدارة والدورة، المستويات، أفضل الأفراد</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="p-3.5 bg-blue-50/60 rounded-2xl border border-blue-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <span class="text-xs font-bold text-blue-900 shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg> تصفية:</span>
                     <select id="analytics-dept-slicer" onchange="loadAnalytics()" class="flex-1 border border-slate-200 px-3 py-2 rounded-xl text-xs bg-white outline-none focus:ring-2 focus:ring-blue-400 transition-all cursor-pointer">
                         <option value=""><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg> كل الإدارات</option>
@@ -1735,11 +1860,7 @@
                         <option value=""><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> كل الدورات</option>
                     </select>
                     <button onclick="resetAnalyticsSlicer()" class="text-xs text-slate-500 hover:text-slate-700 font-bold shrink-0">إعادة ضبط</button>
-                </div>
-
-                <div id="analytics-overview-cards" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                </div><div id="analytics-overview-cards" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <div>
                         <h4 class="text-sm font-bold text-slate-700 mb-2">توزيع المستويات الإجمالي</h4>
                         <div id="analytics-overall-levels" class="space-y-1.5"></div>
@@ -1749,26 +1870,58 @@
                         <div id="analytics-top-performers" class="space-y-1.5"></div>
                     </div>
                 </div>
-
-                <div>
-                    <h4 class="text-sm font-bold text-slate-700 mb-2"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg> مقارنة الأداء عبر الفترات الزمنية (شهريًا)</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">مقارنة الأداء عبر الفترات</span><span class="block text-[11px] text-slate-500 leading-snug">اتجاه شهري</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div>
+                    
                     <p class="text-[11px] text-slate-400 mb-2">يعكس هذا الرسم بيانات السلايسر الحالي — لو حددت إدارة معينة، سيعرض اتجاه أداء هذه الإدارة تحديدًا شهرًا بشهر.</p>
                     <div id="analytics-trend-summary" class="mb-2"></div>
                     <div id="analytics-monthly-trend"></div>
                 </div>
-
-                <div>
-                    <h4 class="text-sm font-bold text-slate-700 mb-2"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg> التوزيع الطبيعي للنتائج (Normal Distribution)</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-cyan-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">التوزيع الطبيعي للنتائج</span><span class="block text-[11px] text-slate-500 leading-snug">Normal Distribution</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div>
+                    
                     <p class="text-[11px] text-slate-400 mb-2">الأعمدة تمثل عدد النتائج الفعلي في كل فئة، والمنحنى يمثل التوزيع الطبيعي النظري بنفس المتوسط والانحراف المعياري للبيانات الحالية.</p>
                     <div id="analytics-normal-dist"></div>
                 </div>
-
-                <div>
-                    <h4 class="text-sm font-bold text-slate-700 mb-2"><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg> الأداء حسب الإدارة</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-amber-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">الأداء حسب الإدارة</span><span class="block text-[11px] text-slate-500 leading-snug">متوسط كل إدارة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div>
+                    
                     <div id="analytics-dept-breakdown" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
                 </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-emerald-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">أقوى وأضعف الدورات</span><span class="block text-[11px] text-slate-500 leading-snug">أقوى 3 وأضعف 3</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <div>
                         <h4 class="text-sm font-bold text-emerald-700 mb-2"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> أقوى 3 دورات (بمتوسط الأداء)</h4>
                         <div id="analytics-strongest-exams" class="space-y-1.5"></div>
@@ -1778,17 +1931,35 @@
                         <div id="analytics-weakest-exams" class="space-y-1.5"></div>
                     </div>
                 </div>
-
-                <div>
-                    <h4 class="text-sm font-bold text-slate-700 mb-2"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg> أضعف الأسئلة (الأقل نسبة إجابة صحيحة)</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-rose-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">أضعف الأسئلة</span><span class="block text-[11px] text-slate-500 leading-snug">الأقل نسبة إجابة صحيحة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div>
+                    
                     <p class="text-[11px] text-slate-400 mb-2">مبني على تفاصيل الإجابات المسجّلة بعد تفعيل هذه الميزة، بحد أدنى محاولتين لكل سؤال لضمان دلالة إحصائية.</p>
                     <div id="analytics-weakest-questions" class="space-y-1.5"></div>
                 </div>
-
-                <div>
-                    <h4 class="text-sm font-bold text-slate-700 mb-2">تفاصيل كل دورة / امتحان</h4>
+                    </div>
+                </details>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-slate-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">تفاصيل كل دورة / امتحان</span><span class="block text-[11px] text-slate-500 leading-snug">تفصيل لكل امتحان</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div>
+                    
                     <div id="analytics-per-exam" class="space-y-3"></div>
                 </div>
+                    </div>
+                </details>
             </div>
 
             <!-- ي. مصفوفة المهارات -->
@@ -1875,11 +2046,20 @@
             </div>
 
             <!-- ح. إدارة حسابات المديرين (أدمن مركزي فقط) -->
-            <div id="admin-tab-admins" class="admin-tab-panel hidden bg-white/95 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-xl shadow-slate-200/50 space-y-4">
-                <h3 class="text-lg font-bold text-slate-800 border-b pb-2"><svg class="ic" aria-hidden="true"><use href="#i-briefcase"/></svg> إدارة حسابات المديرين (أدمن عادي)</h3>
-                <p class="text-[11px] text-slate-500 leading-relaxed">أنشئ حساب مدير بصلاحيات محددة. يدخل المدير من «بوابة الإدارة» برقم الساب وإيميله وكلمة مروره، ويرى فقط التبويبات المسموح له بها. لو نسي كلمة المرور يستعيدها بنفسه من نفس الشاشة عبر إيميله المسجّل، أو تبعتله رابط الاستعادة من زر «إرسال رابط استعادة» في بطاقته.</p>
-                <div class="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/70 space-y-3">
-                    <h4 class="text-xs font-bold text-slate-700">إنشاء / تعديل حساب مدير:</h4>
+            <div id="admin-tab-admins" class="admin-tab-panel hidden space-y-4">
+                <div class="rounded-3xl p-5 text-white bg-gradient-to-l from-slate-800 via-slate-800 to-indigo-900 shadow-xl shadow-slate-300/40 flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-briefcase"/></svg></span>
+                    <div class="min-w-0 flex-1"><h3 class="text-base sm:text-lg font-bold">إدارة حسابات المديرين (أدمن عادي)</h3><p class="text-[11px] text-slate-300 leading-snug">أنشئ حساب مدير بصلاحيات محددة وراجع الحسابات الحالية.</p></div>
+                </div>
+                <details   class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-blue-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">إنشاء / تعديل حساب مدير</span><span class="block text-[11px] text-slate-500 leading-snug">البيانات والصلاحيات الممنوحة</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500 leading-relaxed">أنشئ حساب مدير بصلاحيات محددة. يدخل المدير من «بوابة الإدارة» برقم الساب وإيميله وكلمة مروره، ويرى فقط التبويبات المسموح له بها. لو نسي كلمة المرور يستعيدها بنفسه من نفس الشاشة عبر إيميله المسجّل، أو تبعتله رابط الاستعادة من زر «إرسال رابط استعادة» في بطاقته.</p><div class="space-y-3">
+                    
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <input type="text" id="adm-sub-sap" placeholder="رقم SAP" class="px-3 py-2.5 border border-slate-200 bg-white rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 transition-all">
                         <input type="text" id="adm-sub-name" placeholder="اسم المدير" class="px-3 py-2.5 border border-slate-200 bg-white rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-400 transition-all">
@@ -1892,7 +2072,18 @@
                     </div>
                     <button onclick="addSubAdmin()" class="bg-gradient-to-r from-slate-700 to-slate-900 hover:from-slate-800 hover:to-black text-white px-4 py-2 rounded-xl text-xs font-bold">حفظ حساب المدير</button>
                 </div>
-                <div id="adm-sub-admins-list" class="space-y-2"></div>
+                    </div>
+                </details>
+                <details open  class="ctl-sec group rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+                    <summary class="ctl-sum flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none bg-gradient-to-l from-indigo-50 to-white">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
+                        <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">حسابات المديرين الحالية</span><span class="block text-[11px] text-slate-500 leading-snug">عرض وتعديل وحذف</span></span>
+                        <svg class="ic ctl-chev text-slate-400 transition-transform" aria-hidden="true"><use href="#i-down"/></svg>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 space-y-3 border-t border-slate-100">
+                        <div id="adm-sub-admins-list" class="space-y-2"></div>
+                    </div>
+                </details>
             </div>
 
             <!-- المقترحات -->
@@ -3143,6 +3334,33 @@
         }
         function _pickPeriod(id) { return document.getElementById(id).value || _periodNow(); }
 
+        async function loadItqanAnalytics() {
+            const box = document.getElementById('an-itqan-body');
+            if (!box) return;
+            const mi = document.getElementById('an-itqan-month');
+            if (mi && !mi.value) mi.value = new Date().toISOString().slice(0, 7);
+            const res = await apiFetch('/api/tpm-forms/analytics?month=' + encodeURIComponent((mi && mi.value) || ''));
+            if (!res.ok) { box.innerHTML = '<p class="text-xs text-rose-500">تعذّر تحميل بيانات إتقان.</p>'; return; }
+            const d = await res.json();
+            const NM = {opl: 'OPL', kaizen: 'كايزن', why_why: 'لماذا-لماذا', know_why: 'اعرف لماذا', tags: 'التاجات'};
+            const ST = {pending_review: 'قيد المراجعة', approved: 'معتمد', rejected: 'مرفوض', open: 'مفتوح', closed: 'مغلق'};
+            const kpi = (v, l, c) => `<div class="rounded-2xl border border-slate-200 bg-${c}-50/60 p-3 text-center"><p class="text-xl font-black text-${c}-700">${v}</p><p class="text-[11px] font-bold text-slate-500">${l}</p></div>`;
+            const kinds = d.kinds.map(k => `<div class="rounded-2xl border border-slate-200 p-3 space-y-1"><div class="flex justify-between items-center"><b class="text-xs text-slate-700">${NM[k.kind]}</b><b class="text-lg text-indigo-700">${k.month}</b></div>
+                <p class="text-[10px] text-slate-500 leading-relaxed">${Object.entries(k.status).map(([a, b]) => (ST[a] || a) + ': ' + b).join(' · ') || 'لا بيانات'}</p></div>`).join('');
+            const tg = d.tags, sm = tg.summary;
+            const th = 'border border-slate-200 px-2 py-1 text-center text-[11px]';
+            const tagTbl = `<div class="overflow-x-auto"><table class="w-full"><tr><td class="${th} bg-slate-100 font-bold">نوع التاج</td>${tg.types.map(t => `<td class="${th} bg-slate-100 font-bold">${tpmEsc(t)}</td>`).join('')}</tr>
+                ${[['مفتوح', 'open'], ['مغلق', 'closed'], ['الإجمالي', 'total']].map(([l, k]) => `<tr><td class="${th} font-bold">${l}</td>${tg.types.map(t => `<td class="${th}">${sm[k][t] || 0}</td>`).join('')}</tr>`).join('')}</table></div>`;
+            const top = d.top.length ? d.top.map((t, i) => `<div class="flex justify-between text-xs border-b border-slate-100 py-1"><span>${i + 1}. ${tpmEsc(t.name)}</span><b class="text-indigo-700">${t.count}</b></div>`).join('') : '<p class="text-[11px] text-slate-400">لا بيانات.</p>';
+            box.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                ${kpi(d.targets.met + ' / ' + d.targets.members, 'حققوا أهدافهم', 'emerald')}${kpi(d.targets.avg_pct + '%', 'متوسط تحقيق الأهداف', 'blue')}
+                ${kpi(d.machine_follow.reports, 'تقارير متابعة الماكينات', 'amber')}${kpi(d.recorded_for_others, 'نماذج بتغيير صاحب النموذج', 'indigo')}</div>
+                <p class="text-xs font-bold text-slate-600">النماذج المسجّلة في الشهر</p><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${kinds}</div>
+                <p class="text-xs font-bold text-slate-600">التاج ماتريكس (ملخص الشهر: ${tg.count} تاج)</p>${tagTbl}
+                <p class="text-[11px] text-slate-500">متابعة الماكينات: نسبة «تم» في بنود التقارير ${d.machine_follow.done_pct}% من ${d.machine_follow.machines} ماكينة.</p>
+                <p class="text-xs font-bold text-slate-600">أكثر 5 مساهمين في إتقان</p><div>${top}</div>`;
+        }
+
         async function loadTpmHealth() {
             const overallEl = document.getElementById('health-overall');
             const cont = document.getElementById('health-teams');
@@ -3491,7 +3709,7 @@
                 btn.classList.toggle('admin-tab-active', btn.dataset.tab === tabId);
             });
             try { const ab = document.querySelector('.admin-tab-btn.admin-tab-active'); if (ab && ab.scrollIntoView) ab.scrollIntoView({block:'nearest', inline:'center'}); } catch (e) {}
-            if (tabId === 'admin-tab-analytics') { loadAnalytics(); loadTpmHealth(); loadTeamsCompare(); }
+            if (tabId === 'admin-tab-analytics') { loadAnalytics(); loadTpmHealth(); loadTeamsCompare(); loadItqanAnalytics(); }
             if (tabId === 'admin-tab-skills') loadSkills();
             if (tabId === 'admin-tab-pending') loadPendingAttempts();
             if (tabId === 'admin-tab-teams') loadTeamsRoster();

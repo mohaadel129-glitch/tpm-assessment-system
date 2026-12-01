@@ -359,6 +359,50 @@ def tag_matrix(
     return {"count": len(sel), "types": types, "summary": summary, "losses": LOSS_ORDER, "grid": grid, "totals": totals}
 
 
+@router.get("/api/tpm-forms/analytics")
+def tpm_analytics(month: str = "", admin: Dict = Depends(get_current_admin)):
+    """ملخص إتقان للوحة التحليلات: النماذج حسب النوع، الأهداف، التاجات، متابعة الماكينات، صاحب النموذج."""
+    month = _valid_month(month)
+    conn, is_pg = get_db()
+    try:
+        kinds = []
+        recorded_for_others = 0
+        for kind in ("opl", "kaizen", "why_why", "know_why", "tags"):
+            rows = _month_rows(conn, kind, month, include_rejected=True)
+            st = {}
+            for r in rows:
+                st[r.get("status") or ""] = st.get(r.get("status") or "", 0) + 1
+                if (r.get("extra") or {}).get("recorded_by"):
+                    recorded_for_others += 1
+            kinds.append({"kind": kind, "month": len(rows), "status": st})
+        counts = _month_counts(conn, month)
+        c = conn.cursor()
+        c.execute("SELECT COUNT(*) FROM machines")
+        machines_n = c.fetchone()[0]
+    finally:
+        conn.close()
+    tr = targets_report(month, admin)
+    rows = tr["rows"]
+    met = sum(1 for r in rows if r["met"])
+    avg = round(sum(r["pct"] for r in rows) / len(rows)) if rows else 0
+    top = sorted(((n, sum(v.values())) for n, v in counts.items()), key=lambda x: -x[1])[:5]
+    y, m = month.split("-")
+    try:
+        mf = mf_summary(y, m, "", "", "", admin)
+    except Exception:
+        mf = {"reports": 0, "fields": []}
+    fields = mf.get("fields") or []
+    done_pct = round(sum(f["done_pct"] for f in fields) / len(fields), 1) if fields else 0
+    tm = tag_matrix(factory="", machine="", year=y, month=str(int(m)), tag_type="", user=admin)
+    return {
+        "month": month, "kinds": kinds, "recorded_for_others": recorded_for_others,
+        "targets": {"members": len(rows), "met": met, "avg_pct": avg},
+        "top": [{"name": n, "count": k} for n, k in top],
+        "machine_follow": {"reports": mf.get("reports", 0), "done_pct": done_pct, "machines": machines_n},
+        "tags": {"types": tm["types"], "summary": tm["summary"], "count": tm["count"]},
+    }
+
+
 # ------------------------------------------------------------------ التقارير
 def _hm_minutes(a: str, b: str) -> Optional[int]:
     try:
