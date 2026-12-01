@@ -2,6 +2,7 @@
 """ملحقات نماذج إتقان: الأهداف الشهرية، تقارير التاجات والماكينات، قوالب الإكسل واستيراد البيانات السابقة، لوجو الطباعة.
 يُسجَّل هذا الراوتر قبل راوتر النماذج الأساسي حتى لا تتعارض المسارات الثابتة مع {kind}/{id}."""
 import io
+import json
 import re
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
@@ -29,7 +30,7 @@ TARGET_LABELS = {
     "kaizen_ok": "اقتراحات كايزن المقبولة",
     "why_why": "لماذا-لماذا (القائم بالإعداد)",
     "know_why": "اعرف لماذا (كمعلم)",
-    "tags": "التاجات (فاتح التاج أو المعلِّم)",
+    "tags": "التاجات (فاتح التاج)",
 }
 
 
@@ -49,7 +50,7 @@ def _split_names(v) -> List[str]:
 def _credited_names(kind: str, ex: Dict, creator: str = "") -> List[str]:
     """الأسماء التي يُحسب لها الإنجاز في هذا السجل (مرة واحدة لكل اسم).
     OPL / اعرف لماذا: كل معلم مذكور. كايزن: صاحب الفكرة فقط (أعضاء الفريق لا يُحسب لهم).
-    لماذا-لماذا: القائم بالإعداد (= صاحب الحساب). التاج: فاتح التاج (صاحب الحساب) أو المعلِّم فقط."""
+    لماذا-لماذا: القائم بالإعداد (= صاحب الحساب). التاج: فاتح التاج (صاحب الحساب) فقط، لا يوجد معلم للتاج."""
     names: List[str] = []
     if kind == "opl":
         for f in ex.get("teachers") or []:
@@ -62,9 +63,10 @@ def _credited_names(kind: str, ex: Dict, creator: str = "") -> List[str]:
     elif kind == "why_why":
         names += _split_names(ex.get("issuer")) or ([creator] if creator else [])
     elif kind == "tags":
-        if creator:
+        if ex.get("imported"):
+            names += _split_names(ex.get("opened_by"))
+        elif creator:
             names.append(creator)
-        names += _split_names(ex.get("tagger"))
     seen, out = set(), []
     for n in names:
         if n and n not in seen:
@@ -389,6 +391,7 @@ def report_machines(date_from: str = "", date_to: str = "", user: Dict = Depends
     period_min = max(1, int((t1 - t0).total_seconds() // 60))
     conn, is_pg = get_db()
     try:
+        require_page(conn, user, "tpm_machines")
         _seed_machines(conn, is_pg)
         c = conn.cursor()
         c.execute("SELECT id, name, area, status FROM machines ORDER BY area, name")
@@ -495,7 +498,7 @@ COLS = {
         ("title", "المشكلة"), ("description", "الإجراء التصحيحي"), ("operator", "المشغل"), ("inspector", "المفتش"),
         ("executor", "المنفذ"), ("open_time", "وقت الفتح HH:MM"), ("close_time", "وقت الغلق HH:MM"),
         ("duration", "المدة"), ("delay_reason", "سبب التأخير"), ("status", "الحالة (مفتوح / مغلق)"),
-        ("tagger", "المعلِّم / فاتح التاج"),
+        ("opened_by", "فاتح التاج"),
     ],
 }
 EXAMPLES = {
@@ -738,3 +741,194 @@ def delete_print_logo(slot: int, admin: Dict = Depends(get_current_super_admin))
     finally:
         conn.close()
     return {"status": "success"}
+
+
+# ------------------------------------------------------------------ صلاحية الصفحات (قائمة سماح لكل صفحة)
+from tpm_forms_routes import get_page_access, page_ok, require_page, _is_super  # noqa: E402
+
+
+@router.get("/api/tpm-forms/page-access/me")
+def page_access_me(user: Dict = Depends(get_current_any)):
+    conn, is_pg = get_db()
+    try:
+        cfg = get_page_access(conn)
+        sap = user.get("sap_id", "")
+        sup = _is_super(user)
+        return {"restricted": {k: (sup or sap in v) for k, v in cfg.items()}}
+    finally:
+        conn.close()
+
+
+@router.get("/api/tpm-forms/page-access")
+def page_access_get(admin: Dict = Depends(get_current_admin)):
+    conn, is_pg = get_db()
+    try:
+        cfg = get_page_access(conn)
+        c = conn.cursor()
+        c.execute("SELECT sap_id, name FROM users")
+        names = {r[0]: r[1] for r in c.fetchall()}
+        return {"config": {k: [{"sap_id": s, "name": names.get(s, s)} for s in v] for k, v in cfg.items()}}
+    finally:
+        conn.close()
+
+
+@router.post("/api/tpm-forms/page-access")
+def page_access_save(config: str = Form("{}"), admin: Dict = Depends(get_current_super_admin)):
+    try:
+        d = json.loads(config)
+        assert isinstance(d, dict)
+    except Exception:
+        raise HTTPException(status_code=400, detail="صيغة غير صالحة.")
+    clean = {}
+    for k, v in d.items():
+        if isinstance(v, list):
+            ids = [str(x.get("sap_id") if isinstance(x, dict) else x).strip() for x in v]
+            ids = [i for i in dict.fromkeys(ids) if i]
+            if ids:
+                clean[str(k)[:60]] = ids
+    conn, is_pg = get_db()
+    try:
+        p = _ph(is_pg)
+        c = conn.cursor()
+        c.execute(f"INSERT INTO site_settings (key, value) VALUES ({p}, {p}) ON CONFLICT (key) DO UPDATE SET value = {p}",
+                  ("page_access", json.dumps(clean, ensure_ascii=False), json.dumps(clean, ensure_ascii=False)))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "config": clean}
+
+
+# ------------------------------------------------------------------ تقرير متابعة حالة الماكينات (مطابق لملف المستخدم)
+MF_FACTORIES = {
+    "فوم 1": [f"ماكينة {i}" for i in range(1, 9)],
+    "فوم 2": [f"ماكينة {i}" for i in range(1, 10)],
+    "التحضير": ["ماكينة تحضير 1", "ماكينة تحضير 2"],
+}
+MF_REPORT_TYPES = ["يومي", "أسبوعي", "شهري", "ربع سنوي", "نصف سنوي", "سنوي"]
+MF_SHIFTS = ["شبلانجة", "كفر شكر", "طوخ"]
+MF_CHECKS = ["lube_log", "clean_log", "sup_sign", "maint_sign", "clean_done", "lube_done"]
+MF_CHECK_AR = {
+    "lube_log": "التسجيل بتقرير الفحص والتشحيم", "clean_log": "التسجيل بتقرير التنظيف والتربيط",
+    "sup_sign": "إمضاء المشرف", "maint_sign": "إمضاء متابعة الصيانة",
+    "clean_done": "القيام بأعمال التنظيف والتربيط", "lube_done": "القيام بأعمال الفحص والتشحيم",
+}
+
+
+@router.get("/api/tpm-forms/machine-follow/meta")
+def mf_meta(user: Dict = Depends(get_current_any)):
+    conn, is_pg = get_db()
+    try:
+        require_page(conn, user, "tpm_machines")
+        c = conn.cursor()
+        c.execute("SELECT sap_id, name, role FROM users ORDER BY name")
+        people = [{"sap_id": r[0], "name": r[1], "job": r[2] or ""} for r in c.fetchall()]
+        c.execute("SELECT COUNT(*), MAX(report_date) FROM machine_follow")
+        n, last = c.fetchone()
+        c.execute("SELECT COALESCE(MAX(id),0)+1 FROM machine_follow")
+        nxt = c.fetchone()[0]
+    finally:
+        conn.close()
+    sup = [p for p in people if any(w in p["job"] for w in ("مشرف", "انتاج", "إنتاج", "تحضير"))] or people
+    return {"factories": MF_FACTORIES, "types": MF_REPORT_TYPES, "shifts": MF_SHIFTS, "checks": MF_CHECK_AR,
+            "supervisors": sup, "people": people, "next_no": str(nxt), "count": n, "last_date": last or ""}
+
+
+@router.post("/api/tpm-forms/machine-follow")
+def mf_save(payload: str = Form(...), user: Dict = Depends(get_current_any)):
+    try:
+        d = json.loads(payload)
+    except Exception:
+        raise HTTPException(status_code=400, detail="بيانات غير صالحة.")
+    rows = []
+    for r in d.get("rows") or []:
+        if not (str(r.get("machine", "")).strip() and str(r.get("sap", "")).strip() and str(r.get("name", "")).strip()):
+            continue
+        rr = {"machine": str(r["machine"]).strip(), "sap": str(r["sap"]).strip(), "name": str(r["name"]).strip(),
+              "notes": str(r.get("notes", ""))[:500]}
+        for k in MF_CHECKS:
+            rr[k] = "تم" if r.get(k) in (True, "تم", 1, "1", "true") else "لم يتم"
+        rows.append(rr)
+    if not rows:
+        raise HTTPException(status_code=400, detail="لا يوجد صف مكتمل (الماكينة + رقم الساب + الاسم).")
+    if d.get("report_type") not in MF_REPORT_TYPES or d.get("factory") not in MF_FACTORIES or d.get("shift") not in MF_SHIFTS:
+        raise HTTPException(status_code=400, detail="نوع التقرير والمصنع والوردية مطلوبة.")
+    conn, is_pg = get_db()
+    try:
+        require_page(conn, user, "tpm_machines")
+        p = "%s" if is_pg else "?"
+        c = conn.cursor()
+        date = str(d.get("date") or cairo_now().strftime("%Y-%m-%d"))[:10]
+        cols = "(report_date, report_type, factory, shift, supervisor, rows_json, created_by)"
+        vals = (date, d["report_type"], d["factory"], d["shift"], str(d.get("supervisor", ""))[:120],
+                json.dumps(rows, ensure_ascii=False), user.get("sap_id", ""))
+        ins = f"INSERT INTO machine_follow {cols} VALUES ({','.join([p]*7)})"
+        if is_pg:
+            c.execute(ins + " RETURNING id", vals)
+            rid = c.fetchone()[0]
+        else:
+            c.execute(ins, vals)
+            rid = c.lastrowid
+        c.execute(f"UPDATE machine_follow SET report_no = {p} WHERE id = {p}", (str(rid), rid))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "id": rid, "report_no": str(rid), "rows": len(rows)}
+
+
+def _mf_rec(r):
+    return {"id": r[0], "report_no": r[1] or str(r[0]), "date": r[2], "type": r[3], "factory": r[4], "shift": r[5],
+            "supervisor": r[6], "rows": json.loads(r[7] or "[]"), "created_by": r[8]}
+
+
+@router.get("/api/tpm-forms/machine-follow/search")
+def mf_search(no: str = "", user: Dict = Depends(get_current_any)):
+    conn, is_pg = get_db()
+    try:
+        require_page(conn, user, "tpm_machines")
+        p = "%s" if is_pg else "?"
+        c = conn.cursor()
+        c.execute(f"SELECT id, report_no, report_date, report_type, factory, shift, supervisor, rows_json, created_by FROM machine_follow WHERE report_no = {p}", (no.strip(),))
+        r = c.fetchone()
+    finally:
+        conn.close()
+    if not r:
+        raise HTTPException(status_code=404, detail="لا يوجد تقرير بهذا الرقم.")
+    return _mf_rec(r)
+
+
+@router.get("/api/tpm-forms/machine-follow/summary")
+def mf_summary(year: str = "", month: str = "", supervisor: str = "", shift: str = "", factory: str = "",
+               user: Dict = Depends(get_current_any)):
+    conn, is_pg = get_db()
+    try:
+        require_page(conn, user, "tpm_machines")
+        c = conn.cursor()
+        c.execute("SELECT id, report_no, report_date, report_type, factory, shift, supervisor, rows_json, created_by FROM machine_follow ORDER BY id")
+        recs = [_mf_rec(r) for r in c.fetchall()]
+    finally:
+        conn.close()
+    def ok(r):
+        d = str(r["date"])
+        return ((not year or d[:4] == year) and (not month or d[5:7] == month.zfill(2))
+                and (not supervisor or r["supervisor"] == supervisor) and (not shift or r["shift"] == shift)
+                and (not factory or r["factory"] == factory))
+    recs = [r for r in recs if ok(r)]
+    tech, sups, fields = {}, {}, {k: [0, 0] for k in MF_CHECKS}
+    for r in recs:
+        for row in r["rows"]:
+            t = tech.setdefault(row["name"], [0, 0])
+            done = row.get("lube_done") == "تم" or row.get("clean_done") == "تم"
+            t[0 if done else 1] += 1
+            s = sups.setdefault(r["supervisor"] or "-", [0, 0])
+            s[0 if row.get("sup_sign") == "تم" else 1] += 1
+            for k in MF_CHECKS:
+                fields[k][0 if row.get(k) == "تم" else 1] += 1
+    def pack(d, lab=lambda x: x):
+        out = []
+        for k, (a, b) in d.items():
+            tot = a + b
+            out.append({"name": lab(k), "done": a, "not_done": b, "done_pct": round(100 * a / tot, 1) if tot else 0,
+                        "not_done_pct": round(100 * b / tot, 1) if tot else 0})
+        return out
+    return {"reports": len(recs), "technicians": pack(tech), "supervisors": pack(sups),
+            "fields": pack(fields, lambda k: MF_CHECK_AR[k])}

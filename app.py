@@ -643,6 +643,18 @@ def init_db_tables():
             created_at TIMESTAMP DEFAULT {ts_default},
             extra_json TEXT
         )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS machine_follow (
+            id {id_type},
+            report_no TEXT,
+            report_date TEXT,
+            report_type TEXT,
+            factory TEXT,
+            shift TEXT,
+            supervisor TEXT,
+            rows_json TEXT,
+            created_by TEXT,
+            created_at TIMESTAMP DEFAULT {ts_default}
+        )""")
         c.execute(f"""CREATE TABLE IF NOT EXISTS item_links (
             id {id_type},
             a_type TEXT NOT NULL, a_id INTEGER NOT NULL,

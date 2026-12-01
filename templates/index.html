@@ -1170,6 +1170,9 @@
                             </button>
                             </div>
 
+                            <button type="button" onclick="openTpmForms()" class="feature-tpm-forms admin-tab-btn shrink-0 lg:shrink flex items-center gap-2 text-right px-4 py-3 rounded-2xl text-xs md:text-sm font-bold whitespace-nowrap transition-all">
+                                <span><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg></span><span>نماذج إتقان</span>
+                            </button>
                             <button type="button" onclick="toggleAdminTabGroup('system')" class="hidden lg:flex items-center justify-between w-full text-[10px] font-extrabold text-slate-400 hover:text-slate-600 px-3 pt-3 pb-1 tracking-wide transition-colors">
                                 <span><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg> إدارة النظام</span><span id="group-toggle-icon-system" class="text-sm leading-none">−</span>
                             </button>
@@ -1188,9 +1191,6 @@
                     </div>
                     <button type="button" onclick="switchView('view-leaderboards')" class="feature-leaderboard w-full mt-2.5 hidden md:flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white transition-all">
                         <svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> لوحة الشرف
-                    </button>
-                    <button type="button" onclick="openTpmForms()" class="feature-tpm-forms w-full mt-2.5 flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white transition-all">
-                        <svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> نماذج إتقان
                     </button>
                     <button type="button" id="sub-admin-change-pass-btn" onclick="subAdminChangePassword()" class="hidden w-full mt-2.5 flex items-center justify-center gap-2 text-xs font-bold px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all">
                         <svg class="ic" aria-hidden="true"><use href="#i-key"/></svg> تغيير كلمة مروري
@@ -4547,8 +4547,16 @@
             if (maintenance && mToggle) mToggle.checked = maintenance.enabled;
 
             const listCont = document.getElementById('feature-flags-list');
+            let pa = {config: {}, people: []};
+            try {
+                const [r1, r2] = await Promise.all([apiFetch('/api/tpm-forms/page-access'), apiFetch('/api/tpm-forms/approvers')]);
+                if (r1.ok) pa.config = (await r1.json()).config || {};
+                if (r2.ok) pa.people = (await r2.json()).people || [];
+            } catch (e) {}
+            PA_ADMIN = pa;
             listCont.innerHTML = flags.filter(f => f.key !== 'maintenance_mode').map(f => `
-                <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                <div class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                <div class="flex items-center justify-between gap-3">
                     <p class="text-xs font-semibold text-slate-700">${f.label}</p>
                     <label class="relative inline-flex items-center cursor-pointer shrink-0">
                         <input type="checkbox" data-flag-key="${f.key}" onchange="onFeatureFlagToggle(this)" class="sr-only peer" ${f.enabled ? 'checked' : ''}>
@@ -4556,7 +4564,39 @@
                         <div class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full transition-all peer-checked:-translate-x-5"></div>
                     </label>
                 </div>
-            `).join('');
+                <div id="pa-box-${f.key}" class="mt-2"></div>
+                </div>
+            `).join('') + '<datalist id="pa-people">' + pa.people.map(p => `<option value="${tpmEsc(p.name)} — ${tpmEsc(p.sap_id)}">`).join('') + '</datalist>';
+            flags.filter(f => f.key !== 'maintenance_mode').forEach(f => paRender(f.key));
+        }
+        let PA_ADMIN = {config: {}, people: []};
+        function paRender(key) {
+            const box = document.getElementById('pa-box-' + key);
+            if (!box) return;
+            const cur = PA_ADMIN.config[key] || [];
+            const nm = s => ((PA_ADMIN.people || []).find(p => p.sap_id === s) || {}).name || s;
+            box.innerHTML = `<p class="text-[10px] font-bold text-slate-500">${cur.length ? 'مقيّدة: تظهر للمذكورين فقط (والأدمن المركزي)' : 'مفتوحة للجميع (أضف أسماء لتقييدها)'}</p>
+                <div class="flex flex-wrap gap-1.5 mt-1">${cur.map(s => `<span class="inline-flex items-center gap-1 bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-bold rounded-full px-2.5 py-1">${tpmEsc(nm(s))}<button type="button" onclick="paRemove('${key}','${tpmEsc(s)}')" class="text-blue-400">×</button></span>`).join('')}</div>
+                <div class="flex gap-2 mt-1.5"><input list="pa-people" id="pa-in-${key}" placeholder="اسم أو ساب" class="flex-1 min-w-0 text-xs border border-slate-200 rounded-xl px-3 py-2">
+                <button type="button" onclick="paAdd('${key}')" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-100">إضافة</button></div>`;
+        }
+        async function paSave() {
+            const fd = new FormData(); fd.append('config', JSON.stringify(PA_ADMIN.config || {}));
+            const res = await apiFetch('/api/tpm-forms/page-access', { method: 'POST', body: fd });
+            if (!res.ok) alert('تعذّر الحفظ (الأدمن المركزي فقط).');
+        }
+        function paAdd(key) {
+            const v = (document.getElementById('pa-in-' + key).value || '').trim();
+            if (!v) return;
+            const sap = (v.split('—')[1] || '').trim() || ((PA_ADMIN.people || []).find(p => p.name === v || p.sap_id === v) || {}).sap_id;
+            if (!sap) { alert('اختر الاسم من القائمة.'); return; }
+            const arr = PA_ADMIN.config[key] = (PA_ADMIN.config[key] || []);
+            if (!arr.includes(sap)) arr.push(sap);
+            paRender(key); paSave();
+        }
+        function paRemove(key, sap) {
+            PA_ADMIN.config[key] = (PA_ADMIN.config[key] || []).filter(s => s !== sap);
+            paRender(key); paSave();
         }
 
         async function toggleFlag(key, enabled) {
@@ -4610,6 +4650,23 @@
         }
         loadAndApplyFeatureFlags();
 
+        // ---- صفحات مقيّدة بقائمة سماح (يديرها الأدمن المركزي من التحكم بالمنصة) ----
+        let PAGE_ACCESS = {};
+        async function loadPageAccess() {
+            try {
+                const r = await apiFetch('/api/tpm-forms/page-access/me');
+                PAGE_ACCESS = r.ok ? ((await r.json()).restricted || {}) : {};
+            } catch (e) { PAGE_ACCESS = {}; }
+        }
+        function pageAllowed(key) { return PAGE_ACCESS[key] !== false; }
+        const PAGE_SELECTORS = {leaderboard: '.feature-leaderboard', skill_matrix: '.feature-skill-matrix', teams_view: '.feature-teams-view', suggestions_button: '.feature-suggestions-btn', public_gallery: '.feature-public-gallery', tpm_charts: '.feature-tpm-charts', training_tab: '.feature-training-tab', instructions_tab: '.feature-instructions-tab', tpm_forms: '.feature-tpm-forms'};
+        async function applyPageAccess() {
+            await loadPageAccess();
+            Object.keys(PAGE_SELECTORS).forEach(k => {
+                if (!pageAllowed(k)) document.querySelectorAll(PAGE_SELECTORS[k]).forEach(el => el.classList.add('hidden'));
+            });
+        }
+
         // ============ نماذج إتقان التشغيلية (TPM Forms) ============
         let TPM_META = null;
         let TPM_KIND = 'opl';
@@ -4660,11 +4717,12 @@
             if (!TPM_BRANDING) {
                 try { TPM_BRANDING = await (await fetch('/api/tpm-forms/site-branding')).json(); } catch (e) { TPM_BRANDING = {platform: 'إتقان', suffix: 'TPM Hub'}; }
             }
+            await loadPageAccess();
             document.querySelectorAll('.tpm-kind-btn').forEach(b => {
-                b.classList.toggle('hidden', FEATURE_FLAGS[b.dataset.tpmFlag] === false);
+                b.classList.toggle('hidden', FEATURE_FLAGS[b.dataset.tpmFlag] === false || !pageAllowed(b.dataset.tpmFlag));
             });
             const firstOn = [...document.querySelectorAll('.tpm-kind-btn')].find(b => !b.classList.contains('hidden'));
-            if (firstOn && FEATURE_FLAGS['tpm_' + TPM_KIND] === false) TPM_KIND = firstOn.dataset.tpmKind;
+            if (firstOn && (FEATURE_FLAGS['tpm_' + TPM_KIND] === false || !pageAllowed('tpm_' + TPM_KIND))) TPM_KIND = firstOn.dataset.tpmKind;
             tpmSwitchKind(TPM_KIND);
         }
 
@@ -4675,6 +4733,7 @@
                 const on = b.dataset.tpmKind === kind;
                 b.className = 'tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all ' +
                     (on ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100');
+                if (FEATURE_FLAGS[b.dataset.tpmFlag] === false || !pageAllowed(b.dataset.tpmFlag)) b.classList.add('hidden');
             });
             document.getElementById('tpm-print-matrix-btn').classList.toggle('hidden', kind !== 'tags');
             const isForm = ['opl', 'kaizen', 'why_why', 'know_why', 'tags'].includes(kind);
@@ -4904,7 +4963,6 @@
                     ${tpmInput('المشغل', 'operator', 'people')}
                     ${tpmInput('المفتش', 'inspector', 'people')}
                     ${tpmInput('المنفذ', 'executor', 'people')}
-                    ${tpmInput('المعلِّم (من علّم التاج)', 'tagger', 'people')}
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     ${tpmInput('وقت فتح التاج', 'open_time', 'time')}
@@ -5028,7 +5086,7 @@
             countermeasure: 'نقاط التحسين', activity_head: 'رئيس النشاط', purpose: 'ما الذي يحدث إذا تركته',
             how_to: 'الإجراء المتخذ', consequence: 'لماذا تحدث المشكلة', tag_type: 'نوع التاج', shift: 'الوردية',
             part_number: 'رقم الجزء', part_name: 'اسم الجزء', location: 'الموقع', description: 'الإجراء التصحيحي',
-            operator: 'المشغل', inspector: 'المفتش', executor: 'المنفذ', tagger: 'المعلِّم', open_time: 'وقت الفتح',
+            operator: 'المشغل', inspector: 'المفتش', executor: 'المنفذ', opened_by: 'فاتح التاج', open_time: 'وقت الفتح',
             close_time: 'وقت الغلق', duration: 'المدة', delay_reason: 'سبب التأخير',
             phenomenon_type: 'نوع الظاهرة', loss: 'الفاقد', why1: 'لماذا 1', why2: 'لماذا 2', why3: 'لماذا 3',
             why4: 'لماذا 4', why5: 'لماذا 5',
@@ -5048,9 +5106,142 @@
         }
 
         // ---------- الماكينات ----------
+        let TPM_MACH_TAB = 'follow';
         function tpmRenderMachines() {
-            document.getElementById('tpm-list-title').innerText = 'الماكينات وحالتها';
+            const tabs = `<div class="flex gap-2 mb-3">
+                <button onclick="TPM_MACH_TAB='follow';tpmRenderMachines()" class="text-xs font-bold px-3.5 py-2 rounded-xl ${TPM_MACH_TAB === 'follow' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}">متابعة حالة الماكينات</button>
+                <button onclick="TPM_MACH_TAB='summary';tpmRenderMachines()" class="text-xs font-bold px-3.5 py-2 rounded-xl ${TPM_MACH_TAB === 'summary' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}">ملخص التقارير</button>
+                <button onclick="TPM_MACH_TAB='status';tpmRenderMachines()" class="text-xs font-bold px-3.5 py-2 rounded-xl ${TPM_MACH_TAB === 'status' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}">تشغيل / إيقاف</button></div>`;
+            document.getElementById('tpm-list-title').innerText = 'الماكينات';
             const box = document.getElementById('tpm-items');
+            box.innerHTML = tabs + '<div id="tpm-mach-body"></div>';
+            if (TPM_MACH_TAB === 'follow') tpmMfRender();
+            else if (TPM_MACH_TAB === 'summary') tpmMfSummary();
+            else tpmRenderMachineStatus(document.getElementById('tpm-mach-body'));
+        }
+
+        let TPM_MF = null, TPM_MF_ROWS = [];
+        async function tpmMfRender() {
+            const body = document.getElementById('tpm-mach-body');
+            if (!TPM_MF) {
+                const r = await apiFetch('/api/tpm-forms/machine-follow/meta');
+                if (!r.ok) { body.innerHTML = '<p class="text-xs text-rose-500">هذه الصفحة غير متاحة لحسابك.</p>'; return; }
+                TPM_MF = await r.json();
+            }
+            const m = TPM_MF, inp = 'w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5';
+            const sel = (id, arr, ph) => `<select id="${id}" class="${inp}"><option value="">${ph}</option>${arr.map(x => `<option>${tpmEsc(x)}</option>`).join('')}</select>`;
+            body.innerHTML = `<div class="space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="text-[11px] font-bold text-slate-500">رقم التقرير<input id="mf-no" readonly value="${tpmEsc(m.next_no)}" class="${inp} bg-slate-50"></label>
+                    <label class="text-[11px] font-bold text-slate-500">التاريخ<input id="mf-date" type="date" value="${new Date().toISOString().slice(0, 10)}" class="${inp}"></label>
+                    <label class="text-[11px] font-bold text-slate-500">نوع التقرير${sel('mf-type', m.types, 'اختر')}</label>
+                    <label class="text-[11px] font-bold text-slate-500">المصنع<select id="mf-factory" onchange="tpmMfFactory()" class="${inp}"><option value="">اختر</option>${Object.keys(m.factories).map(x => `<option>${tpmEsc(x)}</option>`).join('')}</select></label>
+                    <label class="text-[11px] font-bold text-slate-500">الوردية${sel('mf-shift', m.shifts, 'اختر')}</label>
+                    <label class="text-[11px] font-bold text-slate-500">المشرف<select id="mf-sup" class="${inp}"><option value="">اختر</option>${m.supervisors.map(x => `<option>${tpmEsc(x.name)}</option>`).join('')}</select></label>
+                </div>
+                <div id="mf-rows" class="space-y-2"></div>
+                <button onclick="tpmMfAddRow()" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700">+ صف</button>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="tpmMfSave()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white">حفظ</button>
+                    <button onclick="TPM_MF=null;tpmMfRender()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700">مسح الحقول</button>
+                    <input id="mf-search" placeholder="رقم التقرير" class="text-xs border border-slate-200 rounded-xl px-3 py-2 w-28">
+                    <button onclick="tpmMfSearch()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700">بحث</button>
+                </div>
+                <p class="text-[10px] text-slate-400 font-bold">آخر تاريخ تسجيل: ${tpmEsc(m.last_date || '-')} · عدد التقارير: ${m.count}</p>
+            </div>`;
+            TPM_MF_ROWS = [];
+        }
+        function tpmMfFactory() {
+            const f = document.getElementById('mf-factory').value;
+            TPM_MF_ROWS = (TPM_MF.factories[f] || []).map(n => ({machine: n}));
+            tpmMfDraw();
+        }
+        function tpmMfAddRow() {
+            const f = document.getElementById('mf-factory').value;
+            if (!f) { alert('اختر المصنع أولاً.'); return; }
+            tpmMfRead();
+            TPM_MF_ROWS.push({machine: (TPM_MF.factories[f] || [''])[0]});
+            tpmMfDraw();
+        }
+        function tpmMfRead() {
+            TPM_MF_ROWS.forEach((r, i) => {
+                const g = k => document.getElementById(`mf-${k}-${i}`);
+                if (!g('sap')) return;
+                r.machine = g('machine').value; r.sap = g('sap').value; r.name = g('name').value; r.notes = g('notes').value;
+                Object.keys(TPM_MF.checks).forEach(k => { r[k] = g(k).checked; });
+            });
+        }
+        function tpmMfDraw(readOnly) {
+            const f = document.getElementById('mf-factory') ? document.getElementById('mf-factory').value : '';
+            const machines = TPM_MF.factories[f] || [];
+            const inp = 'w-full text-xs border border-slate-200 rounded-lg px-2 py-2';
+            document.getElementById('mf-rows').innerHTML = TPM_MF_ROWS.map((r, i) => `<div class="border border-slate-200 rounded-2xl p-3 space-y-2">
+                <div class="grid grid-cols-3 gap-2">
+                    <select id="mf-machine-${i}" class="${inp}">${machines.map(x => `<option ${x === r.machine ? 'selected' : ''}>${tpmEsc(x)}</option>`).join('')}</select>
+                    <input id="mf-sap-${i}" placeholder="رقم الساب" value="${tpmEsc(r.sap || '')}" class="${inp}">
+                    <input id="mf-name-${i}" list="mf-people" placeholder="الاسم" value="${tpmEsc(r.name || '')}" onchange="tpmMfFill(${i})" class="${inp}">
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">${Object.entries(TPM_MF.checks).map(([k, lab]) => `<label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600"><input type="checkbox" id="mf-${k}-${i}" ${r[k] ? 'checked' : ''}>${lab}</label>`).join('')}</div>
+                <input id="mf-notes-${i}" placeholder="ملاحظات" value="${tpmEsc(r.notes || '')}" class="${inp}">
+            </div>`).join('') + '<datalist id="mf-people">' + TPM_MF.people.map(p => `<option value="${tpmEsc(p.name)}">`).join('') + '</datalist>';
+        }
+        function tpmMfFill(i) {
+            const n = document.getElementById('mf-name-' + i).value;
+            const p = TPM_MF.people.find(x => x.name === n);
+            if (p && !document.getElementById('mf-sap-' + i).value) document.getElementById('mf-sap-' + i).value = p.sap_id;
+        }
+        async function tpmMfSave() {
+            tpmMfRead();
+            const v = id => document.getElementById(id).value;
+            const payload = {date: v('mf-date'), report_type: v('mf-type'), factory: v('mf-factory'), shift: v('mf-shift'), supervisor: v('mf-sup'), rows: TPM_MF_ROWS};
+            const fd = new FormData(); fd.append('payload', JSON.stringify(payload));
+            const res = await apiFetch('/api/tpm-forms/machine-follow', { method: 'POST', body: fd });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) { alert(d.detail || 'تعذّر الحفظ.'); return; }
+            alert(`تم حفظ التقرير رقم ${d.report_no}.`);
+            TPM_MF = null; tpmMfRender();
+        }
+        async function tpmMfSearch() {
+            const no = document.getElementById('mf-search').value.trim();
+            if (!no) return;
+            const res = await apiFetch('/api/tpm-forms/machine-follow/search?no=' + encodeURIComponent(no));
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) { alert(d.detail || 'لا يوجد تقرير.'); return; }
+            const ck = Object.entries(TPM_MF.checks);
+            document.getElementById('tpm-mach-body').innerHTML = `<div class="space-y-2">
+                <button onclick="tpmMfRender()" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-slate-100">رجوع</button>
+                <p class="text-sm font-bold text-slate-800">تقرير رقم ${tpmEsc(d.report_no)} · ${tpmEsc(d.type)} · ${tpmEsc(d.factory)} · ${tpmEsc(d.shift)}</p>
+                <p class="text-[11px] text-slate-500 font-bold">${tpmEsc(d.date)} · المشرف: ${tpmEsc(d.supervisor || '-')}</p>
+                ${d.rows.map(r => `<div class="border border-slate-100 rounded-2xl p-3 text-[11px] space-y-1"><p class="font-bold text-slate-800">${tpmEsc(r.machine)} · ${tpmEsc(r.name)} (${tpmEsc(r.sap)})</p>
+                ${ck.map(([k, lab]) => `<p class="${r[k] === 'تم' ? 'text-emerald-600' : 'text-rose-500'} font-semibold">${lab}: ${r[k]}</p>`).join('')}${r.notes ? `<p class="text-slate-500">${tpmEsc(r.notes)}</p>` : ''}</div>`).join('')}</div>`;
+        }
+        let TPM_MF_SUM_HTML = '';
+        async function tpmMfSummary() {
+            const body = document.getElementById('tpm-mach-body');
+            if (!TPM_MF) { const r = await apiFetch('/api/tpm-forms/machine-follow/meta'); if (!r.ok) { body.innerHTML = '<p class="text-xs text-rose-500">غير متاحة.</p>'; return; } TPM_MF = await r.json(); }
+            const y = new Date().getFullYear(), inp = 'text-xs border border-slate-200 rounded-xl px-2 py-2';
+            body.innerHTML = `<div class="flex flex-wrap gap-2 mb-3">
+                <select id="mfs-year" class="${inp}"><option value="">كل السنوات</option>${[y, y - 1, y - 2].map(x => `<option>${x}</option>`).join('')}</select>
+                <select id="mfs-month" class="${inp}"><option value="">كل الشهور</option>${[...Array(12)].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select>
+                <select id="mfs-sup" class="${inp}"><option value="">كل المشرفين</option>${TPM_MF.supervisors.map(x => `<option>${tpmEsc(x.name)}</option>`).join('')}</select>
+                <select id="mfs-shift" class="${inp}"><option value="">كل الورديات</option>${TPM_MF.shifts.map(x => `<option>${x}</option>`).join('')}</select>
+                <select id="mfs-factory" class="${inp}"><option value="">كل المصانع</option>${Object.keys(TPM_MF.factories).map(x => `<option>${x}</option>`).join('')}</select>
+                <button onclick="tpmMfSumLoad()" class="text-xs font-bold px-4 py-2 rounded-xl bg-slate-800 text-white">عرض</button>
+                <button onclick="tpmPrintHtml(tpmPrintHead('ملخص متابعة حالة الماكينات') + '<div class=tpr>' + TPM_MF_SUM_HTML + '</div>')" class="text-xs font-bold px-4 py-2 rounded-xl bg-slate-100 text-slate-700">طباعة</button></div>
+                <div id="mfs-out"></div>`;
+            tpmMfSumLoad();
+        }
+        async function tpmMfSumLoad() {
+            const g = id => encodeURIComponent(document.getElementById(id).value);
+            const res = await apiFetch(`/api/tpm-forms/machine-follow/summary?year=${g('mfs-year')}&month=${g('mfs-month')}&supervisor=${g('mfs-sup')}&shift=${g('mfs-shift')}&factory=${g('mfs-factory')}`);
+            if (!res.ok) return;
+            const d = await res.json();
+            const tbl = (title, lab, arr) => `<p class="text-xs font-bold text-slate-700 mt-3 mb-1">${title}</p><table class="tpr-table w-full text-[11px]"><thead><tr><th>${lab}</th><th>نسبة تم (%)</th><th>نسبة لم يتم (%)</th></tr></thead><tbody>${arr.map(r => `<tr><td>${tpmEsc(r.name)}</td><td class="ok">${r.done_pct}%</td><td class="bad">${r.not_done_pct}%</td></tr>`).join('') || '<tr><td colspan="3">لا توجد بيانات</td></tr>'}</tbody></table>`;
+            TPM_MF_SUM_HTML = `<p class="text-[11px] font-bold text-slate-500">عدد التقارير: ${d.reports}</p>` + tbl('نسبة الأداء لكل فني', 'الاسم', d.technicians) + tbl('نسبة الأداء لكل مشرف', 'المشرف', d.supervisors) + tbl('نسبة الأداء لكل حقل', 'الحقل', d.fields);
+            document.getElementById('mfs-out').innerHTML = TPM_MF_SUM_HTML;
+        }
+
+        function tpmRenderMachineStatus(box) {
             const byFactory = {};
             (TPM_META.machines || []).forEach(m => { (byFactory[m.area] = byFactory[m.area] || []).push(m); });
             const pctOf = (list, s) => list.length ? Math.round(100 * list.filter(m => m.status === s).length / list.length) : 0;
@@ -6322,6 +6513,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             const items = document.getElementById('mobile-bottom-nav-items');
             const spacer = document.getElementById('mobile-bottom-spacer');
             if (!currentUser) { nav.classList.add('hidden'); spacer.classList.add('hidden'); return; }
+            applyPageAccess();
             const isAdmin = currentUser.accountType === 'admin' || currentUser.accountType === 'super_admin';
             const btn = (icon, label, action) =>
                 `<button onclick="${action}" class="flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold text-slate-300 hover:text-white active:text-blue-300 transition-all"><span class="text-lg leading-none">${icon}</span>${label}</button>`;
@@ -6336,6 +6528,9 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                 html += btn('<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>', 'تقييمي', "mobileUserTab('eval')");
                 html += btn('<svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>', 'نتائجي', "mobileUserTab('history')");
                 html += btn('<svg class="ic" aria-hidden="true"><use href="#i-idcard"/></svg>', 'صفحتي', 'openUserProfileView()');
+            }
+            if (FEATURE_FLAGS.tpm_forms !== false) {
+                html += btn('<svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg>', 'النماذج', "openTpmForms()");
             }
             if (FEATURE_FLAGS.leaderboard !== false) {
                 html += btn('<svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>', 'لوحة الشرف', "switchView('view-leaderboards')");

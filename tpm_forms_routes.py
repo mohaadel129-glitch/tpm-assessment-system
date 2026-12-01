@@ -25,6 +25,38 @@ def _is_admin(user: Dict) -> bool:
 router = APIRouter()
 
 
+
+# ------------------------------------------------------------------ صلاحية فتح الصفحات لأشخاص محددين
+def get_page_access(conn) -> Dict[str, list]:
+    """{مفتاح_الصفحة: [sap..]}: لو القائمة غير فاضية، الصفحة تظهر لهؤلاء وللأدمن المركزي فقط."""
+    try:
+        c = conn.cursor()
+        c.execute("SELECT value FROM site_settings WHERE key = 'page_access'")
+        r = c.fetchone()
+        if r and r[0]:
+            d = json.loads(r[0])
+            if isinstance(d, dict):
+                return {k: [str(x) for x in v] for k, v in d.items() if isinstance(v, list) and v}
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+    return {}
+
+
+def page_ok(conn, user: Dict, key: str) -> bool:
+    if _is_super(user):
+        return True
+    lst = get_page_access(conn).get(key)
+    return (not lst) or user.get("sap_id", "") in lst
+
+
+def require_page(conn, user: Dict, key: str):
+    if not page_ok(conn, user, key):
+        raise HTTPException(status_code=403, detail="هذه الصفحة غير متاحة لحسابك.")
+
+
 # ------------------------------------------------------------------ المعتمدون
 APPROVER_KINDS = ["opl", "kaizen", "why_why", "know_why", "tags"]
 KAIZEN_EFFECTS = ["P", "Q", "C", "D", "S", "M"]
@@ -291,6 +323,11 @@ async def create_form(
     user: Dict = Depends(get_current_any),
 ):
     tbl = _ensure_kind(kind)
+    _g, _ = get_db()
+    try:
+        require_page(_g, user, "tpm_" + tbl)
+    finally:
+        _g.close()
     try:
         data = json.loads(payload or "{}")
     except Exception:
@@ -353,6 +390,7 @@ def list_forms(
     conn, is_pg = get_db()
     ph = _ph(is_pg)
     try:
+        require_page(conn, user, "tpm_" + tbl)
         c = conn.cursor()
         is_admin = _is_admin(user) or kind_has_approver(get_approvers(conn), kind, user.get("sap_id", ""))
         where, params = [], []
@@ -384,6 +422,7 @@ def get_form(kind: str, item_id: int, user: Dict = Depends(get_current_any)):
         row = c.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="النموذج غير موجود.")
+        require_page(conn, user, "tpm_" + tbl)
         item = _row_to_dict(c, row)
         if (not _is_admin(user) and item.get("created_by") != user.get("sap_id")
                 and not kind_has_approver(get_approvers(conn), kind, user.get("sap_id", ""))):
@@ -464,6 +503,7 @@ def set_machine_status(
     conn, is_pg = get_db()
     ph = _ph(is_pg)
     try:
+        require_page(conn, user, "tpm_machines")
         c = conn.cursor()
         c.execute("SELECT status FROM machines WHERE id = " + ph, (machine_id,))
         row = c.fetchone()
