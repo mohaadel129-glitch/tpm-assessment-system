@@ -144,9 +144,9 @@
         .ticker-track{
             display:inline-flex; align-items:center; gap:2.75rem; white-space:nowrap;
             padding:.65rem 0; will-change:transform;
-            animation: tickerMove 22s linear infinite;
+            animation: tickerMove 60s linear infinite;
         }
-        .ticker-bar:hover .ticker-track, .ticker-bar:active .ticker-track{ animation-play-state:paused; }
+        .ticker-bar:hover .ticker-track, .ticker-bar:active .ticker-track, .ticker-bar.tk-hold .ticker-track{ animation-play-state:paused; }
         @keyframes tickerMove{ from{ transform:translateX(0) } to{ transform:translateX(50%) } }
         .ticker-item{ color:#e2e8f0; font-size:.8rem; font-weight:600; display:inline-flex; align-items:center; gap:.6rem; }
         .ticker-item .ic{ color:#fbbf24; }
@@ -304,6 +304,8 @@
         #tpm-print-area .tp-head { display: flex; justify-content: space-between; align-items: center; border: 2px solid #111; border-bottom: none; padding: 6px 10px; }
         #tpm-print-area .tp-brand { display: flex; align-items: center; gap: 6px; font-size: 12px; }
         #tpm-print-area .tp-brand img { width: 34px; height: 34px; border-radius: 8px; }
+        #tpm-print-area .tp-brand img.tp-plat { width: 34px !important; height: 34px !important; border-radius: 8px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        #tpm-print-area .kz-title img.kz-plat { height: 22px; width: 22px; border-radius: 4px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         #tpm-print-area .tp-brand span { display: block; font-size: 10px; color: #444; }
         #tpm-print-area .tp-title { font-size: 17px; font-weight: 800; }
         #tpm-print-area .tp-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 2px solid #111; margin-bottom: -2px; }
@@ -1835,6 +1837,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <input type="month" id="report-period" class="border border-slate-200 px-3 py-2 rounded-xl text-xs bg-white outline-none focus:ring-2 focus:ring-blue-400">
                         <button onclick="downloadMonthlyReport()" class="bg-gradient-to-r from-slate-700 to-slate-900 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all shadow-md hover:-translate-y-0.5"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> التقرير الشهري المجمع PDF</button>
+                        <button onclick="downloadMonthlyReport('print')" class="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-xl font-bold text-xs transition-all shadow-sm hover:bg-slate-50"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة التقرير</button>
                         <span class="text-[10px] text-slate-400 font-bold">(متوسطات الفرق + المتميزون + من يحتاج تطويرًا + أكثر البنود مخالفة)</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -2897,6 +2900,17 @@
         window.addEventListener('load', () => { setTimeout(resizeTpmCharts, 300); setTimeout(resizeTpmCharts, 1500); });
         window.addEventListener('resize', () => setTimeout(resizeTpmCharts, 200));
         window.addEventListener('orientationchange', () => setTimeout(resizeTpmCharts, 400));
+        window.addEventListener('pageshow', () => setTimeout(resizeTpmCharts, 200));
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(resizeTpmCharts, 200); });
+        function hookChartBoxes() {
+            if (typeof ResizeObserver === 'undefined') return;
+            document.querySelectorAll('.tpm-chart-box').forEach(b => {
+                if (b._ro) return;
+                b._ro = new ResizeObserver(() => resizeTpmCharts());
+                b._ro.observe(b);
+            });
+        }
+        window.addEventListener('load', hookChartBoxes);
 
         // --- نتائج TPM (شارتات) ---
         let tpmCharts = {};
@@ -2911,6 +2925,7 @@
 
                 Object.values(tpmCharts).forEach(ch => ch.destroy());
                 tpmCharts = {};
+                setTimeout(() => { hookChartBoxes(); resizeTpmCharts(); }, 60);
 
                 const palette = ['#2563eb', '#059669', '#d97706', '#0891b2', '#db2777'];
 
@@ -3160,7 +3175,29 @@
             track.innerHTML = items + items;
             const ut = document.getElementById('ticker-track-user');
             if (ut) { ut.innerHTML = items + items; document.getElementById('user-ticker-wrap').classList.remove('hidden'); }
+            setTimeout(tuneTickerSpeed, 50);
         }
+        // سرعة ثابتة مريحة للقراءة (~68 بكسل/ث، أبطأ بحوالي 23% من السرعة القديمة) بغض النظر عن طول النص، مع إيقاف عند اللمس
+        const TICKER_PX_PER_SEC = 68;
+        function tuneTickerSpeed() {
+            ['ticker-track', 'ticker-track-user'].forEach(id => {
+                const t = document.getElementById(id);
+                if (!t || !t.scrollWidth) return;
+                const dur = Math.min(900, Math.max(15, (t.scrollWidth / 2) / TICKER_PX_PER_SEC));
+                t.style.animationDuration = dur.toFixed(1) + 's';
+                const bar = t.closest('.ticker-bar');
+                if (bar && !bar._tk) {
+                    bar._tk = 1;
+                    let tm;
+                    bar.addEventListener('touchstart', () => { clearTimeout(tm); bar.classList.add('tk-hold'); }, { passive: true });
+                    const rel = () => { clearTimeout(tm); tm = setTimeout(() => bar.classList.remove('tk-hold'), 1500); };
+                    bar.addEventListener('touchend', rel, { passive: true });
+                    bar.addEventListener('touchcancel', rel, { passive: true });
+                }
+            });
+        }
+        window.addEventListener('load', () => setTimeout(tuneTickerSpeed, 500));
+        window.addEventListener('resize', () => setTimeout(tuneTickerSpeed, 300));
         async function loadTicker() {
             try {
                 const res = await fetch('/api/public/announcements');
@@ -3424,16 +3461,28 @@
                 </div>`).join('') || '<p class="text-xs text-slate-400 font-bold">لا تقييمات معتمدة في هذه الفترة.</p>';
         }
 
-        async function downloadMonthlyReport() {
+        function _pdfOut(blob, filename, mode) {
+            const url = URL.createObjectURL(blob);
+            if (mode === 'print') {
+                const f = document.createElement('iframe');
+                f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+                f.src = url;
+                f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(url, '_blank'); } };
+                document.body.appendChild(f);
+                setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000);
+                return;
+            }
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+
+        async function downloadMonthlyReport(mode) {
             const period = _pickPeriod('report-period');
             const res = await apiFetch(`/api/admin/reports/monthly?period=${encodeURIComponent(period)}`);
             if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.detail || 'تعذّر إنشاء التقرير.'); return; }
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url; a.download = `التقرير-الشهري-${period}.pdf`;
-            document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            _pdfOut(await res.blob(), `التقرير-الشهري-${period}.pdf`, mode);
         }
 
         async function exportXlsx(kind) {
@@ -4358,13 +4407,14 @@
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         <button onclick="downloadAppreciationCert(${a.id})" class="text-[11px] font-bold bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1.5 rounded-lg transition-all"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> تنزيل</button>
+                        <button onclick="downloadAppreciationCert(${a.id}, 'print')" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة</button>
                         <button onclick="deleteAppreciation(${a.id})" class="text-rose-600 hover:text-rose-800 font-bold">حذف</button>
                     </div>
                 </div>`;
             }).join('');
         }
 
-        async function downloadAppreciationCert(id) {
+        async function downloadAppreciationCert(id, mode) {
             const res = await apiFetch(`/api/admin/appreciation/${id}/download`);
             if (!res.ok) {
                 let msg = 'تعذّر تنزيل الشهادة.';
@@ -4372,12 +4422,7 @@
                 alert(msg);
                 return;
             }
-            const blob = await res.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url; a.download = `appreciation_certificate_${id}.pdf`;
-            document.body.appendChild(a); a.click(); a.remove();
-            window.URL.revokeObjectURL(url);
+            _pdfOut(await res.blob(), `appreciation_certificate_${id}.pdf`, mode);
         }
 
         async function ensureAppreciationExamOptions() {
@@ -5800,7 +5845,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                     let cls = 'kz-l', body = tpmEsc(text);
                     if (coord === 'B3') {
                         cls = 'kz-t';
-                        body = `<div class="kz-title"><span>${l1 ? `<img src="${tpmEsc(l1)}">` : ''}</span><b>${tpmEsc(text)}</b><span>${l2 ? `<img src="${tpmEsc(l2)}">` : ''}</span></div>`;
+                        body = `<div class="kz-title"><span style="display:inline-flex;gap:4px;align-items:center">${l1 ? `<img src="${tpmEsc(l1)}">` : ''}</span><b>${tpmEsc(text)}</b><span style="display:inline-flex;gap:4px;align-items:center"><img class="kz-plat" src="/api/public/site-image/site-icon-192?v=2" onerror="this.style.display='none'">${l2 ? `<img src="${tpmEsc(l2)}">` : ''}</span></div>`;
                     } else if (row === 2 && text) { cls = 'kz-c'; if (V[coord]) body = tpmEsc(V[coord]); }
                     else if (row === 4 && TPM_KZ_ACT[L] && text) { cls = 'kz-c' + (ex.activity === TPM_KZ_ACT[L][0] ? ' kz-hi' : ''); }
                     else if (row === 5 && TPM_KZ_ACT[L]) { cls = 'kz-c' + (ex.activity === TPM_KZ_ACT[L][0] ? ' kz-hi' : ''); }
@@ -6137,9 +6182,9 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             const b = TPM_BRANDING || {platform: 'إتقان', suffix: 'TPM Hub'};
             const l1 = tpmLogoUrl(1), l2 = tpmLogoUrl(2);
             return `<div class="tp-head">
-                <div class="tp-brand">${l1 ? `<img class="tp-logo" src="${tpmEsc(l1)}">` : `<img src="/api/public/site-image/site-icon-192?v=2" onerror="this.style.display='none'">`}<div><b>${tpmEsc(b.platform)} — ${tpmEsc(b.suffix)}</b>${b.factory ? `<span>${tpmEsc(b.factory)}</span>` : ''}</div></div>
+                <div class="tp-brand">${l1 ? `<img class="tp-logo" src="${tpmEsc(l1)}">` : ''}<div><b>${tpmEsc(b.platform)} — ${tpmEsc(b.suffix)}</b>${b.factory ? `<span>${tpmEsc(b.factory)}</span>` : ''}</div></div>
                 <div class="tp-title">${tpmEsc(title)}</div>
-                <div class="tp-brand">${l2 ? `<img class="tp-logo" src="${tpmEsc(l2)}">` : '<b>TPM</b>'}</div>
+                <div class="tp-brand"><img class="tp-plat" src="/api/public/site-image/site-icon-192?v=2" onerror="this.style.display='none'">${l2 ? `<img class="tp-logo" src="${tpmEsc(l2)}">` : '<b>TPM</b>'}</div>
             </div>`;
         }
 
@@ -6747,6 +6792,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                         <div class="flex items-center gap-2">
                             ${net !== null ? `<span class="text-sm font-extrabold text-slate-800">${net}%</span>` : ''}
                             <button onclick="downloadEvalPdf(${ev.id})" title="تحميل تقرير PDF" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1.5 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> PDF</button>
+                            <button onclick="downloadEvalPdf(${ev.id}, 'print')" title="طباعة التقرير" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1.5 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة</button>
                         </div>
                     </div>
                     ${(ev.deductions || 0) > 0 ? `<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -6790,18 +6836,10 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             if (res.ok) { loadMyEvaluations(); refreshNotifications(); } else { alert(data.detail || 'تعذّر تسجيل الاطلاع.'); }
         }
 
-        async function downloadEvalPdf(evalId) {
+        async function downloadEvalPdf(evalId, mode) {
             const res = await apiFetch(`/api/user/eval/${evalId}/pdf`);
             if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.detail || 'تعذّر تحميل التقرير.'); return; }
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `تقييم-${evalId}.pdf`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            _pdfOut(await res.blob(), `تقييم-${evalId}.pdf`, mode);
         }
 
         // --- تبويب «تقييم الفريق» للقائد ---
@@ -6853,7 +6891,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                         ${ev && ev.status === 'pending_review' ? '<span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-full">بانتظار اعتماد الإدارة</span>' : ''}
                         ${ev && ev.status === 'rejected' ? `<span class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-1 rounded-full" title="${(ev.review_note || '').replace(/"/g, '&quot;')}">مرفوض — عدّله وأعد إرساله</span>` : ''}
                         ${ev && (ev.deductions || 0) > 0 ? `<span class="text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-100 px-2 py-1 rounded-full">خصم −${ev.deductions}</span>` : ''}
-                        ${ev ? `<button onclick="downloadEvalPdf(${ev.id})" title="تقرير PDF" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-2 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></button>` : ''}
+                        ${ev ? `<button onclick="downloadEvalPdf(${ev.id})" title="تقرير PDF" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-2 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></button><button onclick="downloadEvalPdf(${ev.id}, 'print')" title="طباعة التقرير" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-2 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg></button>` : ''}
                         ${!m.is_me ? `<button onclick="openViolationModal(${teamId}, '${m.sap_id}', '${m.name.replace(/'/g, "")}')" title="تسجيل مخالفة" class="text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-2 rounded-xl transition-all"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg></button>` : ''}
                         ${!m.is_me ? `<button onclick='openMemberEvalForm(${teamId}, "${m.sap_id}", "${m.name.replace(/'/g, "")}")' class="text-xs font-bold bg-gradient-to-r from-blue-600 to-cyan-600 text-white px-3.5 py-2 rounded-xl transition-all hover:-translate-y-0.5 shadow-sm">${ev ? '<svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg> تعديل' : '<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> قيّم'}</button>` : ''}
                     </div>
@@ -7652,7 +7690,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                     </div>
                     <div class="flex items-center gap-3">
                         ${(h.allow_answer_review && FEATURE_FLAGS.answer_review !== false) ? `<button onclick="openMyAnswerReview(${h.exam_id})" class="text-[11px] text-blue-600 hover:underline font-bold"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg> مراجعة إجاباتي التفصيلية</button>` : ''}
-                        ${(certEligible && FEATURE_FLAGS.certificates_download !== false) ? `<button onclick="downloadMyCertificate(${h.exam_id}, this)" class="text-[11px] text-amber-700 hover:underline font-bold"><svg class="ic" aria-hidden="true"><use href="#i-grad"/></svg> تنزيل شهادة الاجتياز</button>` : ''}
+                        ${(certEligible && FEATURE_FLAGS.certificates_download !== false) ? `<button onclick="downloadMyCertificate(${h.exam_id}, this)" class="text-[11px] text-amber-700 hover:underline font-bold"><svg class="ic" aria-hidden="true"><use href="#i-grad"/></svg> تنزيل شهادة الاجتياز</button> <button onclick="downloadMyCertificate(${h.exam_id}, this, 'print')" class="text-[11px] text-slate-600 hover:underline font-bold"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة الشهادة</button>` : ''}
                     </div>
                 </div>
             `;
@@ -7771,7 +7809,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             document.getElementById('answer-review-modal').classList.add('hidden');
         }
 
-        async function downloadMyCertificate(examId, btnEl) {
+        async function downloadMyCertificate(examId, btnEl, mode) {
             const original = btnEl.innerText;
             btnEl.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg> جاري التجهيز...';
             btnEl.disabled = true;
@@ -7782,15 +7820,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                     alert(data.detail || 'تعذر تحميل الشهادة.');
                     return;
                 }
-                const blob = await res.blob();
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `certificate_${examId}.pdf`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
+                _pdfOut(await res.blob(), `certificate_${examId}.pdf`, mode);
             } catch (e) {
                 alert('تعذر تحميل الشهادة.');
             } finally {
@@ -7799,7 +7829,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             }
         }
 
-        async function downloadAdminCertificate(examId, sapId, btnEl) {
+        async function downloadAdminCertificate(examId, sapId, btnEl, mode) {
             const original = btnEl.innerText;
             btnEl.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg>';
             btnEl.disabled = true;
@@ -7810,15 +7840,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                     alert(data.detail || 'تعذر تحميل الشهادة.');
                     return;
                 }
-                const blob = await res.blob();
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `certificate_${sapId}_${examId}.pdf`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
+                _pdfOut(await res.blob(), `certificate_${sapId}_${examId}.pdf`, mode);
             } catch (e) {
                 alert('تعذر تحميل الشهادة.');
             } finally {
@@ -8483,7 +8505,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                         </td>
                         <td class="p-2.5 text-center">
                             <button onclick="toggleSubmissionHidden(${s.submission_id}, ${s.hidden ? 0 : 1}, '${examId}')" class="bg-amber-100 text-amber-900 px-2 py-1 rounded text-[11px] font-bold hover:bg-amber-200">${s.hidden ? 'إظهار' : 'تعليق'}</button>
-                            ${certEligible ? `<button onclick="downloadAdminCertificate(${examId}, '${s.sap_id}', this)" class="bg-cyan-100 text-cyan-800 px-2 py-1 rounded text-[11px] font-bold hover:bg-cyan-200 mr-1"><svg class="ic" aria-hidden="true"><use href="#i-grad"/></svg> شهادة</button>` : ''}
+                            ${certEligible ? `<button onclick="downloadAdminCertificate(${examId}, '${s.sap_id}', this)" class="bg-cyan-100 text-cyan-800 px-2 py-1 rounded text-[11px] font-bold hover:bg-cyan-200 mr-1"><svg class="ic" aria-hidden="true"><use href="#i-grad"/></svg> شهادة</button><button onclick="downloadAdminCertificate(${examId}, '${s.sap_id}', this, 'print')" title="طباعة الشهادة" class="bg-slate-100 text-slate-700 px-2 py-1 rounded text-[11px] font-bold hover:bg-slate-200 mr-1"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg></button>` : ''}
                         </td>
                         <td class="p-2.5 text-center">
                             <button onclick="deleteSubmission(${s.submission_id}, '${examId}')" class="text-rose-600 hover:text-rose-800 font-bold">حذف</button>
@@ -9120,13 +9142,23 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             loadPersonPhotosInto(cont, orgChartPhotoBase);
         }
 
+        function tpmDocBanner(title, sub, extra) {
+            const l1 = (typeof tpmLogoUrl === 'function') ? tpmLogoUrl(1) : '', l2 = (typeof tpmLogoUrl === 'function') ? tpmLogoUrl(2) : '';
+            const pf = "-webkit-print-color-adjust:exact;print-color-adjust:exact;";
+            return `<div style="${pf}direction:rtl;display:flex;align-items:center;justify-content:space-between;gap:14px;background:#f1f5fb;color:#0b2545;border:1px solid #dbeafe;border-radius:14px;padding:14px 18px;border-bottom:4px solid #f59e0b;margin-bottom:18px">
+                <div><div style="font-size:22px;font-weight:800;line-height:1.3">${title}</div>${sub ? `<div style="font-size:13px;color:#475569;margin-top:3px">${sub}</div>` : ''}</div>
+                <div style="display:flex;align-items:center;gap:10px;direction:ltr;text-align:left">
+                    <div style="${pf}background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:6px 10px;display:flex;align-items:center;gap:12px;direction:ltr">${l1 ? `<img src="${tpmEsc(l1)}" style="height:38px;max-width:90px;object-fit:contain" onerror="this.style.display='none'">` : ''}<span style="display:flex;align-items:center;gap:6px">${l2 ? `<img src="${tpmEsc(l2)}" style="height:38px;max-width:70px;object-fit:contain" onerror="this.style.display='none'">` : ''}<img src="/api/public/site-image/site-icon-192?v=2" alt="" style="height:38px;width:38px;border-radius:8px;object-fit:contain;${pf}" onerror="this.style.display='none'"></span></div>
+                    ${extra || ''}
+                </div>
+            </div>`;
+        }
+
         async function printTeamOrgChart() {
             if (!lastOrgChartData) return alert('اختر فريقًا أولاً.');
             const pArea = document.getElementById('print-area');
             pArea.innerHTML = `
-                <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:12px; margin-bottom:20px;">
-                    <h2 style="font-size:20px; font-weight:bold; margin:0;">هيكل فريق: ${lastOrgChartData.team_name}</h2>
-                </div>
+                ${tpmDocBanner('هيكل فريق: ' + tpmEsc(lastOrgChartData.team_name), 'برنامج الصيانة الذاتية — ' + new Date().toLocaleDateString('ar-EG'))}
                 <div style="direction:rtl;">${buildOrgChartHtml(lastOrgChartData)}</div>
             `;
             await loadPersonPhotosInto(pArea, orgChartPhotoBase);
@@ -10090,18 +10122,8 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
 
             const pArea = document.getElementById('print-area');
             pArea.innerHTML = `
-                <div style="border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 20px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <h2 style="font-size: 20px; font-weight: bold; margin: 0;">اختبار تقييم المهارات والكفاءات الفنية</h2>
-                            <p style="font-size: 14px; margin: 4px 0 0 0;">اسم الدورة / الامتحان: <strong>${data.exam_name}</strong></p>
-                        </div>
-                        <div style="text-align: left; font-size: 12px;">
-                            ${isAnswerKey ? '<strong style="color: #7e22ce; font-size: 16px;">[ نموذج الإجابة الرسمي ]</strong><br>' : ''}
-                            الزمن: ${data.duration} دقيقة<br>
-                            عدد الأسئلة: ${data.questions.length}
-                        </div>
-                    </div>
+                ${tpmDocBanner('اختبار تقييم المهارات والكفاءات الفنية', 'الدورة / الامتحان: <b>' + tpmEsc(data.exam_name) + '</b>', `<div style="text-align:left;font-size:12px;line-height:1.7;direction:rtl">${isAnswerKey ? '<b style="background:#7e22ce;color:#fff;padding:2px 8px;border-radius:6px">نموذج الإجابة الرسمي</b><br>' : ''}الزمن: ${data.duration} دقيقة<br>عدد الأسئلة: ${data.questions.length}</div>`)}
+                <div style="padding-bottom: 12px; margin-bottom: 14px;">
                     ${!isAnswerKey ? `
                         <div style="margin-top: 15px; display: flex; gap: 20px; font-size: 13px;">
                             <span>اسم المتدرب: ............................................................</span>

@@ -1070,89 +1070,53 @@ def _register_ar_font():
 
 
 def _build_evaluation_pdf(ev: Dict[str, object], violations: List[Dict[str, object]], self_scores: Optional[Dict[int, float]] = None) -> bytes:
-    _register_ar_font()
+    import pdf_design as pd
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
-    W, H = A4
-    y = H - 2 * cm
-
-    c.setFont(_AR_FONT, 18)
-    c.drawCentredString(W / 2, y, _ar("تقرير تقييم عضو — برنامج الصيانة الذاتية"))
-    y -= 1.2 * cm
-    c.setFont(_AR_FONT, 12)
-    lines = [
-        f"العضو: {ev['member_name'] or ''} ({ev['member_sap_id']})",
-        f"الفريق: {ev['team_name']}    فترة التقييم: {ev['period_label']}",
-        f"المقيِّم: {ev['evaluator_name'] or ''}",
-        f"إجمالي التقييم قبل الخصومات: {ev['total_pct'] if ev['total_pct'] is not None else '-'}%",
-        f"خصومات المخالفات: {ev['deductions']} درجة",
-        f"صافي التقييم: {ev['net_pct'] if ev['net_pct'] is not None else '-'}%",
-    ]
-    for line in lines:
-        c.drawRightString(W - 2 * cm, y, _ar(line))
-        y -= 0.85 * cm
-
-    y -= 0.4 * cm
-    c.setFont(_AR_FONT, 14)
-    c.drawRightString(W - 2 * cm, y, _ar("تفصيل درجات البنود:"))
-    y -= 0.9 * cm
-    c.setFont(_AR_FONT, 11)
+    d = pd.Doc(c, "تقرير تقييم الأداء", "برنامج الصيانة الذاتية — " + str(ev["team_name"] or ""), f"فترة التقييم: {pd.period_ar(ev['period_label'])}")
+    net = ev["net_pct"]
+    d.info_card([
+        ("اسم العضو", ev["member_name"] or ""),
+        ("رقم SAP", ev["member_sap_id"]),
+        ("الفريق", ev["team_name"]),
+        ("المقيِّم", ev["evaluator_name"] or ""),
+    ])
+    d.kpis([
+        ("صافي التقييم", f"{net}%" if net is not None else "—", pd.score_color(net)),
+        ("إجمالي قبل الخصومات", f"{ev['total_pct']}%" if ev["total_pct"] is not None else "—", pd.BLUE),
+        ("خصومات المخالفات", f"{ev['deductions']}", pd.RED if ev["deductions"] else pd.GREEN),
+    ])
+    d.section("تفصيل درجات البنود")
+    rows = []
     for it in ev["items"]:
-        line = f"• {it['title']}: {it['score']} / {it['max_score']}"
-        c.drawRightString(W - 2 * cm, y, _ar(line))
-        y -= 0.75 * cm
+        try:
+            pct = round(float(it["score"]) / float(it["max_score"]) * 100) if float(it["max_score"]) else 0
+        except Exception:
+            pct = 0
+        rows.append([it["title"], f"{it['score']} / {it['max_score']}", pct])
+    d.table(["البند", "الدرجة", "النسبة"], [6, 1.6, 3], rows, aligns=["r", "c", "c"], bar_col=2)
+    extra = []
+    for it in ev["items"]:
         if self_scores and it["criteria_id"] in self_scores:
             self_val = self_scores[it["criteria_id"]]
             gap = round(float(it["score"]) - float(self_val), 1)
-            gap_txt = f"+{gap}" if gap > 0 else str(gap)
-            c.setFont(_AR_FONT, 10)
-            c.setFillColor(colors.HexColor("#6d28d9"))
-            c.drawRightString(W - 2.6 * cm, y, _ar(f"تقييم العضو الذاتي: {self_val} — فرق القائد عن الذاتي: {gap_txt}"))
-            c.setFillColor(colors.black)
-            y -= 0.7 * cm
-            c.setFont(_AR_FONT, 11)
+            how = "مطابق للتقييم الذاتي" if gap == 0 else (f"أعلى من الذاتي بمقدار {abs(gap)}" if gap > 0 else f"أقل من الذاتي بمقدار {abs(gap)}")
+            extra.append(("مقارنة ذاتية", f"{it['title']}: تقييم العضو الذاتي {self_val}، وتقييم القائد {how}"))
         if it.get("note"):
-            c.setFont(_AR_FONT, 10)
-            c.drawRightString(W - 2.6 * cm, y, _ar(f"ملاحظة: {it['note']}"))
-            y -= 0.7 * cm
-            c.setFont(_AR_FONT, 11)
-        if y < 3 * cm:
-            c.showPage()
-            y = H - 2 * cm
-            c.setFont(_AR_FONT, 11)
-
+            extra.append(("ملاحظة", f"{it['title']}: {it['note']}"))
+    if extra:
+        d.section("المقارنة الذاتية والملاحظات", pd.AMBER)
+        for ttl, t in extra:
+            d.note_box(ttl, t, pd.BLUE)
     if ev.get("general_note"):
-        y -= 0.3 * cm
-        c.drawRightString(W - 2 * cm, y, _ar(f"ملاحظة القائد: {ev['general_note']}"))
-        y -= 0.85 * cm
-
+        d.note_box("ملاحظة القائد", str(ev["general_note"]))
     if violations:
-        y -= 0.4 * cm
-        c.setFont(_AR_FONT, 14)
-        c.drawRightString(W - 2 * cm, y, _ar("المخالفات المسجّلة في هذه الفترة:"))
-        y -= 0.9 * cm
-        c.setFont(_AR_FONT, 11)
-        for v in violations:
-            line = f"• {v['title']} (المرة {v['occurrence_no']}): {v['consequence']}"
-            c.drawRightString(W - 2 * cm, y, _ar(line))
-            y -= 0.75 * cm
-            if y < 3 * cm:
-                c.showPage()
-                y = H - 2 * cm
-                c.setFont(_AR_FONT, 11)
-
+        d.section("المخالفات المسجّلة في هذه الفترة", pd.RED)
+        d.table(["المخالفة", "المرة", "الإجراء"], [5, 1.2, 4],
+                [[v["title"], v["occurrence_no"], v["consequence"]] for v in violations], aligns=["r", "c", "r"])
     if ev.get("acknowledged_at"):
-        y -= 0.4 * cm
-        c.setFont(_AR_FONT, 11)
-        c.drawRightString(W - 2 * cm, y, _ar(f"إقرار العضو بالاطلاع: نعم ({ev['acknowledged_at']})"))
-        y -= 0.75 * cm
-        if ev.get("ack_comment"):
-            c.drawRightString(W - 2 * cm, y, _ar(f"تعليق العضو: {ev['ack_comment']}"))
-
-    c.setFont(_AR_FONT, 9)
-    c.setFillColor(colors.grey)
-    c.drawCentredString(W / 2, 1.2 * cm, _ar(f"صادر من منصة {site_config.platform_full()} — {site_config.get('factory_name')}"))
-    c.save()
+        d.note_box("إقرار العضو بالاطلاع", f"نعم — {ev['acknowledged_at']}" + (f" — تعليق العضو: {ev['ack_comment']}" if ev.get("ack_comment") else ""), pd.BLUE)
+    d.finish()
     buf.seek(0)
     return buf.read()
 

@@ -1777,6 +1777,16 @@ def _wrap_arabic_lines(text: str, font_name: str, size: int, max_width: float) -
     return lines
 
 
+def draw_platform_logo(c, x: float, y: float, size: float) -> None:
+    """يرسم لوجو المنصة (أيقونة إتقان) على صفحة PDF — بالإضافة للوجوهات الشركة الموجودة."""
+    try:
+        path = _find_asset_image("site-icon-512", "site-icon-192")
+        if path:
+            c.drawImage(ImageReader(str(path)), x, y, width=size, height=size, preserveAspectRatio=True, anchor="c", mask="auto")
+    except Exception:
+        pass
+
+
 def generate_certificate_pdf(
     user_name: str, exam_name: str, level: str, pct: float, cert_id: int, date_str: str,
     sap_id: str = "",
@@ -1842,6 +1852,8 @@ def generate_certificate_pdf(
             pass
 
     # --- صورة صاحب الشهادة: مستطيلة على الجانب الأيسر بإطار ذهبي فاخر ---
+    draw_platform_logo(c, W - 2.3 * cm - 2.2 * cm, 2.0 * cm, 2.2 * cm)  # أسفل اليمين
+
     photo_path = _find_asset_image(sap_id) if sap_id else None
     photo_w, photo_h = 4.8 * cm, 6.4 * cm
     photo_x = 2.2 * cm
@@ -2117,6 +2129,7 @@ def generate_appreciation_certificate_pdf(
                         preserveAspectRatio=True, anchor="c", mask="auto")
         except Exception:
             pass
+    draw_platform_logo(c, W - 2.3 * cm - 2.2 * cm, 2.0 * cm, 2.2 * cm)  # أسفل اليمين
 
     photo_path = _find_asset_image(sap_id) if sap_id else None
     photo_w, photo_h = 4.8 * cm, 6.4 * cm

@@ -729,66 +729,35 @@ async def admin_monthly_report(period: str, _admin: Dict[str, object] = Depends(
     top_violations = c.fetchall()
     conn.close()
 
-    _register_ar_font()
+    import pdf_design as pd
     buf = io.BytesIO()
     pc = rl_canvas.Canvas(buf, pagesize=A4)
-    W, H = A4
-    y = H - 2 * cm
-    pc.setFont(_AR_FONT, 18)
-    pc.drawCentredString(W / 2, y, _ar(f"التقرير الإداري الشهري — {period}"))
-    y -= 0.9 * cm
-    pc.setFont(_AR_FONT, 10)
-    pc.setFillColor(rl_colors.grey)
-    pc.drawCentredString(W / 2, y, _ar(f"برنامج الصيانة الذاتية — {site_config.get('factory_name')}"))
-    pc.setFillColor(rl_colors.black)
-    y -= 1.1 * cm
-
-    def heading(txt):
-        nonlocal y
-        if y < 3.5 * cm:
-            pc.showPage(); y = H - 2 * cm
-        pc.setFont(_AR_FONT, 14)
-        pc.drawRightString(W - 2 * cm, y, _ar(txt))
-        y -= 0.9 * cm
-        pc.setFont(_AR_FONT, 11)
-
-    def line(txt, indent=0):
-        nonlocal y
-        if y < 2.5 * cm:
-            pc.showPage(); y = H - 2 * cm
-            pc.setFont(_AR_FONT, 11)
-        pc.drawRightString(W - (2 + indent) * cm, y, _ar(txt))
-        y -= 0.72 * cm
-
-    heading("أولًا: ملخص الفرق")
-    if not teams_data:
-        line("لا توجد فرق مسجّلة.")
-    for t in teams_data:
-        avg_txt = f"{t['avg']}%" if t["avg"] is not None else "لا تقييمات معتمدة"
-        line(f"• {t['name']}: متوسط الصافي {avg_txt} — تقييمات مكتملة {t['done']}/{t['members']} — مخالفات {t['violations']} (خصم {t['deductions']} درجة)")
-
-    heading("ثانيًا: الأعضاء المتميزون (أعلى صافي تقييم)")
-    if not top:
-        line("لا توجد تقييمات معتمدة في هذه الفترة بعد.")
-    for i, e in enumerate(top, 1):
-        line(f"{i}. {e['member_name']} ({e['team_name']}) — {e['net_pct']}%")
-
-    heading("ثالثًا: أعضاء يحتاجون تطويرًا (صافي أقل من 60%)")
-    if not low:
-        line("لا يوجد — كل التقييمات المعتمدة فوق 60%.")
-    for e in low:
-        line(f"• {e['member_name']} ({e['team_name']}) — {e['net_pct']}% (خصومات {e['deductions']})")
-
-    heading("رابعًا: أكثر بنود اللائحة مخالفة")
-    if not top_violations:
-        line("لا توجد مخالفات مسجّلة في هذه الفترة.")
-    for title, count, ded in top_violations:
-        line(f"• {title}: {count} مخالفة (إجمالي خصم {float(ded or 0)} درجة)")
-
-    pc.setFont(_AR_FONT, 9)
-    pc.setFillColor(rl_colors.grey)
-    pc.drawCentredString(W / 2, 1.2 * cm, _ar(f"صادر من منصة {site_config.platform_full()} — {site_config.get('factory_name')}"))
-    pc.save()
+    d = pd.Doc(pc, "التقرير الإداري الشهري", f"برنامج الصيانة الذاتية — {site_config.get('factory_name')}", f"الفترة: {pd.period_ar(period)}")
+    avgs = [t["avg"] for t in teams_data if t["avg"] is not None]
+    overall = round(sum(avgs) / len(avgs), 1) if avgs else None
+    d.kpis([
+        ("متوسط صافي التقييم", f"{overall}%" if overall is not None else "—", pd.score_color(overall)),
+        ("تقييمات معتمدة", str(len(with_net)), pd.BLUE),
+        ("إجمالي المخالفات", str(sum(t["violations"] for t in teams_data)), pd.RED if any(t["violations"] for t in teams_data) else pd.GREEN),
+        ("الفرق", str(len(teams_data)), pd.NAVY),
+    ])
+    d.section("أولًا: ملخص الفرق")
+    d.table(["الفريق", "متوسط الصافي", "تقييمات مكتملة", "مخالفات", "خصم (درجة)"], [3.4, 3.4, 1.8, 1.3, 1.5],
+            [[t["name"], t["avg"] if t["avg"] is not None else "—", f"{t['done']}/{t['members']}", t["violations"], t["deductions"]] for t in teams_data],
+            aligns=["r", "c", "c", "c", "c"], bar_col=1, empty_text="لا توجد فرق مسجّلة.")
+    d.section("ثانيًا: الأعضاء المتميزون (أعلى صافي تقييم)", pd.GREEN)
+    d.table(["#", "العضو", "الفريق", "صافي التقييم"], [0.7, 3.5, 3, 2.5],
+            [[i, e["member_name"], e["team_name"], f"{e['net_pct']}%"] for i, e in enumerate(top, 1)],
+            aligns=["c", "r", "r", "c"], colors_col={3: pd.GREEN}, empty_text="لا توجد تقييمات معتمدة في هذه الفترة بعد.")
+    d.section("ثالثًا: أعضاء يحتاجون تطويرًا (صافي أقل من 60%)", pd.AMBER)
+    d.table(["العضو", "الفريق", "صافي التقييم", "الخصومات"], [3.5, 3, 2, 1.5],
+            [[e["member_name"], e["team_name"], f"{e['net_pct']}%", e["deductions"]] for e in low],
+            aligns=["r", "r", "c", "c"], colors_col={2: pd.RED}, empty_text="لا يوجد — كل التقييمات المعتمدة فوق 60%.")
+    d.section("رابعًا: أكثر بنود اللائحة مخالفة", pd.RED)
+    d.table(["البند", "عدد المخالفات", "إجمالي الخصم"], [5, 1.6, 1.6],
+            [[t, n, float(x or 0)] for t, n, x in top_violations],
+            aligns=["r", "c", "c"], empty_text="لا توجد مخالفات مسجّلة في هذه الفترة.")
+    d.finish()
     buf.seek(0)
     return StreamingResponse(
         buf, media_type="application/pdf",
