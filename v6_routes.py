@@ -670,9 +670,19 @@ def my_work_status(user: Dict = Depends(get_current_user)):
         def _status(d: date) -> str:
             return statuses[d.isoformat()]
 
+        # حالة الغد لا تظهر للأفراد قبل ساعة الإتاحة (الافتراضي 2:00 م بتوقيت القاهرة)؛
+        # قبلها تظهر «قيد التحديد» بدل الحالة الفعلية، والأدمن يعدّل براحته.
+        released = cairo_now().hour >= get_tomorrow_notify_hour(c, is_pg)
+        PENDING = "قيد التحديد"
+
+        def _shown(d: date) -> str:
+            if d == tomorrow and not released:
+                return PENDING
+            return _status(d)
+
         days = [
             {"date": (today + timedelta(days=i)).isoformat(),
-             "status": _status(today + timedelta(days=i))}
+             "status": _shown(today + timedelta(days=i))}
             for i in range(15)
         ]
 
@@ -684,7 +694,8 @@ def my_work_status(user: Dict = Depends(get_current_user)):
 
         return {
             "today": {"date": today.isoformat(), "status": _status(today)},
-            "tomorrow": {"date": tomorrow.isoformat(), "status": _status(tomorrow)},
+            "tomorrow": {"date": tomorrow.isoformat(), "status": _shown(tomorrow), "released": released,
+                         "release_hour": get_tomorrow_notify_hour(c, is_pg)},
             "days": days,
             "shift_current_week": shift_now,
             "shift_next_week": shift_next,

@@ -3468,6 +3468,7 @@
                 'مخططة': 'bg-blue-50 text-blue-700 border-blue-200',
                 'بالخصم': 'bg-amber-50 text-amber-700 border-amber-200',
                 'إجازة رسمية': 'bg-teal-50 text-teal-700 border-teal-200',
+                'قيد التحديد': 'bg-slate-100 text-slate-500 border-slate-200',
             };
             const cls = map[status] || 'bg-slate-50 text-slate-600 border-slate-200';
             return `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full border whitespace-nowrap ${cls}">${status}</span>`;
@@ -3669,7 +3670,7 @@
                         <div class="border border-slate-200/70 rounded-2xl p-3 text-center bg-slate-50/50">
                             <p class="text-[11px] text-slate-400 font-bold mb-1">النهارده <span class="font-mono">${d.today.date}</span></p>${wsStatusBadge(d.today.status)}</div>
                         <div class="border border-slate-200/70 rounded-2xl p-3 text-center bg-slate-50/50">
-                            <p class="text-[11px] text-slate-400 font-bold mb-1">بكره <span class="font-mono">${d.tomorrow.date}</span></p>${wsStatusBadge(d.tomorrow.status)}</div>
+                            <p class="text-[11px] text-slate-400 font-bold mb-1">بكره <span class="font-mono">${d.tomorrow.date}</span></p>${wsStatusBadge(d.tomorrow.status)}${d.tomorrow.released === false ? `<p class="text-[10px] text-slate-400 font-semibold mt-1">بتظهر بعد الساعة ${d.tomorrow.release_hour > 12 ? d.tomorrow.release_hour - 12 : d.tomorrow.release_hour} ${d.tomorrow.release_hour >= 12 ? 'م' : 'ص'}</p>` : ''}</div>
                     </div>
                     <div class="flex gap-2 mb-1 flex-wrap">${shiftCard('ورديتك الأسبوع ده', d.shift_current_week, d.current_week)}${shiftCard('ورديتك الأسبوع الجاي', d.shift_next_week, d.next_week)}</div>`;
             } catch (e) {
