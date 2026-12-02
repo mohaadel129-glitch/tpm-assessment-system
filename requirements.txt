@@ -10,3 +10,4 @@ reportlab
 arabic-reshaper
 python-bidi
 pywebpush
+pymupdf

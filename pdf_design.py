@@ -85,10 +85,12 @@ def _img(*names):
 
 
 class Doc:
-    def __init__(self, canvas, title: str, subtitle: str = "", tag: str = ""):
+    def __init__(self, canvas, title: str, subtitle: str = "", tag: str = "", spread: bool = False):
         register_font()
         self.c = canvas
         self.title, self.subtitle, self.tag = title, subtitle, tag
+        self.spread = spread
+        self.band = 3.5 * cm if spread else 3.6 * cm
         self.W, self.H = A4
         self.mx = 1.6 * cm
         self.page = 0
@@ -96,7 +98,46 @@ class Doc:
         self.new_page(first=True)
 
     # ---------- صفحة ----------
+    def _header_spread(self):
+        """هيدر موزّع: لوجو يمين، لوجو شمال، ولوجو في النص فوق، والعنوان تحتهم في النص."""
+        c, W, H = self.c, self.W, self.H
+        band = self.band
+        c.saveState()
+        c.setFillColor(colors.HexColor("#f1f5fb"))
+        c.rect(0, H - band, W, band, fill=1, stroke=0)
+        c.setFillColor(colors.HexColor(NAVY))
+        c.rect(0, H - band - 0.1 * cm, W, 0.1 * cm, fill=1, stroke=0)
+        c.setFillColor(colors.HexColor(AMBER))
+        c.rect(0, H - band - 0.1 * cm, W * 0.28, 0.1 * cm, fill=1, stroke=0)
+        c.restoreState()
+        elaraby = _img("logo 1", "logo1", "Logo 1", "Logo1")
+        benha = _img("logo 2", "logo2", "Logo 2", "Logo2")
+        plat = _img("site-icon-512", "site-icon-192")
+        lh = 1.25 * cm
+        ytop = H - 0.3 * cm - lh
+        def put(im, x, w, anchor):
+            if im:
+                try:
+                    c.drawImage(im, x, ytop, width=w, height=lh, preserveAspectRatio=True, anchor=anchor, mask="auto")
+                except Exception:
+                    pass
+        put(elaraby, W - self.mx - 3.2 * cm, 3.2 * cm, "e")   # يمين
+        put(benha, self.mx, 2.2 * cm, "w")                      # شمال
+        put(plat, W / 2 - 0.65 * cm, 1.3 * cm, "c")             # نص فوق
+        c.saveState()
+        c.setFillColor(colors.HexColor(NAVY))
+        c.setFont(FONT, 18)
+        c.drawCentredString(W / 2, H - 2.2 * cm, ar(self.title))
+        line = " — ".join(x for x in (self.subtitle, self.tag) if x)
+        if line:
+            c.setFillColor(colors.HexColor(BLUE))
+            c.setFont(FONT, 10.5)
+            c.drawCentredString(W / 2, H - 3.05 * cm, ar(line))
+        c.restoreState()
+
     def _header(self):
+        if self.spread:
+            return self._header_spread()
         c, W, H = self.c, self.W, self.H
         band = 3.6 * cm
         c.saveState()
@@ -164,7 +205,7 @@ class Doc:
             self.c.showPage()
         self.page += 1
         self._header()
-        self.y = self.H - 3.6 * cm - 1.0 * cm
+        self.y = self.H - self.band - (0.5 if self.spread else 1.0) * cm
 
     def need(self, h):
         if self.y - h < 2.0 * cm:
@@ -176,8 +217,8 @@ class Doc:
 
     # ---------- عناصر ----------
     def section(self, text, accent=BLUE):
-        self.need(2.6 * cm)
-        self.y -= 0.35 * cm
+        self.need((2.6 if self.spread else 2.6) * cm)
+        self.y -= (0.55 if self.spread else 0.35) * cm
         c = self.c
         c.saveState()
         c.setFillColor(colors.HexColor(accent))
@@ -186,7 +227,7 @@ class Doc:
         c.setFont(FONT, 15)
         c.drawRightString(self.W - self.mx - 0.45 * cm, self.y, ar(text))
         c.restoreState()
-        self.y -= 1.1 * cm
+        self.y -= (0.95 if self.spread else 1.1) * cm
 
     def wrap(self, text, size, maxw) -> List[str]:
         words, lines, cur = str(text).split(), [], ""
@@ -232,7 +273,7 @@ class Doc:
         n = len(items)
         gap = 0.4 * cm
         w = (self.W - 2 * self.mx - gap * (n - 1)) / n
-        h = 2.3 * cm
+        h = (1.7 if self.spread else 2.3) * cm
         self.need(h + 0.3 * cm)
         c.saveState()
         for i, (lab, val, col) in enumerate(items):
@@ -243,13 +284,13 @@ class Doc:
             c.roundRect(x, self.y - h, w, h, 0.35 * cm, fill=1, stroke=1)
             c.setFillColor(colors.HexColor(col))
             c.roundRect(x, self.y - h, w, 0.18 * cm, 0.09 * cm, fill=1, stroke=0)
-            c.setFont(FONT, 24)
-            c.drawCentredString(x + w / 2, self.y - 1.2 * cm, ar(val))
+            c.setFont(FONT, 20 if self.spread else 24)
+            c.drawCentredString(x + w / 2, self.y - (0.95 if self.spread else 1.2) * cm, ar(val))
             c.setFillColor(colors.HexColor(MUTED))
             c.setFont(FONT, 10)
-            c.drawCentredString(x + w / 2, self.y - 1.85 * cm, ar(lab))
+            c.drawCentredString(x + w / 2, self.y - (1.4 if self.spread else 1.85) * cm, ar(lab))
         c.restoreState()
-        self.y -= h + 0.6 * cm
+        self.y -= h + (0.3 if self.spread else 0.6) * cm
 
     def table(self, headers: Sequence[str], widths: Sequence[float], rows: Iterable[Sequence], aligns=None,
               bar_col: Optional[int] = None, colors_col: Optional[dict] = None, empty_text="لا توجد بيانات."):
@@ -295,7 +336,7 @@ class Doc:
                 else:
                     lines_per.append(self.wrap(val, 11, ws[ci] - 0.5 * cm))
             nl = max(len(l) for l in lines_per)
-            rh = max(0.85 * cm, nl * 0.55 * cm + 0.3 * cm)
+            rh = max((0.72 if self.spread else 0.85) * cm, nl * 0.55 * cm + 0.3 * cm)
             if self.y - rh < 2.0 * cm:
                 self.new_page()
                 draw_header()
@@ -334,7 +375,7 @@ class Doc:
                 x -= w
             c.restoreState()
             self.y -= rh
-        self.y -= 0.5 * cm
+        self.y -= (0.3 if self.spread else 0.5) * cm
 
     def _cell(self, text, xr, w, y, al, size):
         c = self.c
@@ -366,4 +407,4 @@ class Doc:
         for i, ln in enumerate(lines):
             c.drawRightString(self.W - self.mx - 0.4 * cm, self.y - 1.15 * cm - i * 0.55 * cm, ar(ln))
         c.restoreState()
-        self.y -= h + 0.5 * cm
+        self.y -= h + (0.3 if self.spread else 0.5) * cm

@@ -1583,13 +1583,17 @@
                     <div class="border border-blue-200/70 bg-blue-50/40 rounded-2xl p-4 space-y-2.5">
                         <h4 class="text-sm font-bold text-blue-800 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> رفع ملف الإجازات</h4>
                         <p class="text-[11px] text-slate-500 leading-relaxed">الأعمدة: الرقم الساب (SAP) | الاسم | نوع الإجازة | التاريخ — سطر لكل يوم لكل موظف. النوع: مخططة أو بالخصم، أو «شغال» كاستثناء يوم عمل. أي يوم بلا سجل يُحسب تلقائيًا: الجمعة إجازة رسمية للكل، والسبت إجازة للوردية الصباحية فقط، وباقي الأيام شغال. كل موظف يوصله إشعار بحالته.</p>
+                        <button type="button" onclick="wsTemplateDownload('leaves', this, 0)" class="w-full text-xs font-bold bg-white border border-blue-300 text-blue-800 hover:bg-blue-50 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> تنزيل قالب Excel فاضي (أعمدة وقوائم وتعليمات)</button>
+                        <button type="button" onclick="wsTemplateDownload('leaves', this, 1)" class="w-full text-xs font-semibold bg-slate-50 border border-blue-300 text-blue-800 hover:bg-blue-50 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> قالب متملي بالموظفين (بكرة)</button>
                         <input id="adm-ws-leaves-file" type="file" accept=".xlsx" class="block w-full text-xs text-slate-500 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer">
                         <button onclick="uploadWorkStatusFile('leaves','adm-ws-leaves-file','adm-ws-leaves-msg')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl transition-all">رفع واستيراد الإجازات</button>
                         <p id="adm-ws-leaves-msg" class="text-xs font-semibold leading-relaxed"></p>
                     </div>
                     <div class="border border-violet-200/70 bg-violet-50/40 rounded-2xl p-4 space-y-2.5">
                         <h4 class="text-sm font-bold text-violet-800 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> رفع ملف الورديات</h4>
-                        <p class="text-[11px] text-slate-500 leading-relaxed">الأعمدة: الرقم الساب (SAP) | الاسم | الوردية | من تاريخ | إلى تاريخ — سطر لكل موظف لكل فترة. عند عدم رفع ملف جديد تظل آخر وردية مسجلة سارية، وكل موظف يوصله إشعار بورديته.</p>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">الأعمدة: الرقم الساب (SAP) | الاسم | الوردية (الأولى / الثانية / الثالثة) | من تاريخ | إلى تاريخ — سطر لكل موظف لكل فترة. عند عدم رفع ملف جديد تظل آخر وردية مسجلة سارية، وكل موظف يوصله إشعار بورديته.</p>
+                        <button type="button" onclick="wsTemplateDownload('shifts', this, 0)" class="w-full text-xs font-bold bg-white border border-violet-300 text-violet-800 hover:bg-violet-50 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> تنزيل قالب Excel فاضي (أعمدة وقوائم وتعليمات)</button>
+                        <button type="button" onclick="wsTemplateDownload('shifts', this, 1)" class="w-full text-xs font-semibold bg-slate-50 border border-violet-300 text-violet-800 hover:bg-violet-50 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> قالب متملي بالموظفين (الأسبوع القادم)</button>
                         <input id="adm-ws-shifts-file" type="file" accept=".xlsx" class="block w-full text-xs text-slate-500 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-violet-600 file:text-white hover:file:bg-violet-700 file:cursor-pointer">
                         <button onclick="uploadWorkStatusFile('shifts','adm-ws-shifts-file','adm-ws-shifts-msg')" class="w-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold py-2.5 rounded-xl transition-all">رفع واستيراد الورديات</button>
                         <p id="adm-ws-shifts-msg" class="text-xs font-semibold leading-relaxed"></p>
@@ -1603,6 +1607,27 @@
                         <select id="adm-notify-hour" class="text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono"></select>
                         <button onclick="saveNotifyHour()" class="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl transition-all">حفظ</button>
                         <span id="adm-notify-hour-msg" class="text-xs font-semibold"></span>
+                    </div>
+                </div>
+
+                <div class="border border-slate-200/70 rounded-2xl p-4 space-y-3">
+                    <h4 class="text-sm font-bold text-slate-700 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> طباعة وتنزيل</h4>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">ملف بلوجو إتقان واللوجوهات (العربي وبنها)، تقدر تنزله PDF للطباعة أو صورة.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="rounded-xl bg-amber-50/60 border border-amber-100 p-3 space-y-2">
+                            <div class="text-xs font-bold text-amber-800 flex items-center gap-2 flex-wrap">الإجازات المخططة ليوم <input id="adm-ws-print-day" type="date" class="text-xs border border-amber-200 rounded-lg px-2 py-1 font-mono bg-white"></div>
+                            <div class="flex gap-2">
+                                <button onclick="wsPrintDownload('leaves','pdf',this)" class="flex-1 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white px-3 py-2.5 rounded-xl transition-all">PDF</button>
+                                <button onclick="wsPrintDownload('leaves','png',this)" class="flex-1 text-xs font-bold bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 px-3 py-2.5 rounded-xl transition-all">صورة</button>
+                            </div>
+                        </div>
+                        <div class="rounded-xl bg-indigo-50/60 border border-indigo-100 p-3 space-y-2">
+                            <div class="text-xs font-bold text-indigo-800">ورديات الأسبوع القادم</div>
+                            <div class="flex gap-2">
+                                <button onclick="wsPrintDownload('shifts','pdf',this)" class="flex-1 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2.5 rounded-xl transition-all">PDF</button>
+                                <button onclick="wsPrintDownload('shifts','png',this)" class="flex-1 text-xs font-bold bg-white border border-indigo-300 text-indigo-800 hover:bg-indigo-100 px-3 py-2.5 rounded-xl transition-all">صورة</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -3812,6 +3837,7 @@
             const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value) el.value = v; };
             set('adm-ws-day-date', wsFmtDate(today));
             set('adm-ws-leaves-from', wsFmtDate(today));
+            wsInitPrintDay();
             set('adm-ws-leaves-to', wsFmtDate(plus14));
         }
 
@@ -3879,12 +3905,13 @@
 
         // --- تعديل حالة فرد من شاشة الحالة والورديات ---
         let wsEditCtx = null;
+        function wsShiftLabel(v) { const m = {'صباحية': 'الوردية الأولى', 'مسائية': 'الوردية الثانية', 'ليلية': 'الوردية الثالثة'}; return v ? (m[v] || ('وردية ' + v)) : ''; }
         function openWsEdit(sap, name, day, current, curShift) {
             wsEditCtx = { sap, day };
             document.getElementById('ws-edit-name').innerText = name + ' (' + sap + ')';
             document.getElementById('ws-edit-from').value = day;
             document.getElementById('ws-edit-to').value = '';
-            document.getElementById('ws-edit-current').innerHTML = wsStatusBadge(current) + (curShift ? ' <span class="text-[11px] font-bold px-2.5 py-1 rounded-full border bg-violet-50 text-violet-700 border-violet-200">وردية ' + curShift + '</span>' : '');
+            document.getElementById('ws-edit-current').innerHTML = wsStatusBadge(current) + (curShift ? ' <span class="text-[11px] font-bold px-2.5 py-1 rounded-full border bg-violet-50 text-violet-700 border-violet-200">' + wsShiftLabel(curShift) + '</span>' : '');
             document.getElementById('ws-edit-shift').value = '';
             document.getElementById('ws-edit-status').value = '';
             document.getElementById('ws-edit-notify').checked = true;
@@ -3892,12 +3919,62 @@
             wsEditHint();
             document.getElementById('ws-edit-modal').classList.remove('hidden');
         }
+        // الأسبوع يبدأ السبت: «من» = سبت الأسبوع (الحالي أو الجاي) و«إلى» = الخميس (الجمعة إجازة رسمية)
+        function wsEditWeek(offset) {
+            const t = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) + 'T12:00:00Z');
+            const back = (t.getUTCDay() + 1) % 7; // السبت=0 ... الجمعة=6
+            t.setUTCDate(t.getUTCDate() - back + 7 * offset);
+            document.getElementById('ws-edit-from').value = t.toISOString().slice(0, 10);
+            t.setUTCDate(t.getUTCDate() + 5);
+            document.getElementById('ws-edit-to').value = t.toISOString().slice(0, 10);
+            wsEditHint();
+        }
+        async function wsTemplateDownload(kind, btn, filled) {
+            const old = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.textContent = '...'; }
+            try {
+                const res = await apiFetch(`/api/admin/work-status/template/${kind}?filled=${filled ? 1 : 0}`);
+                if (!res.ok) { alert('تعذّر تجهيز القالب.'); return; }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = (kind === 'leaves' ? 'قالب-الإجازات' : 'قالب-الورديات') + (filled ? '-متملي' : '') + '.xlsx';
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+        }
+
+        function wsInitPrintDay() {
+            const el = document.getElementById('adm-ws-print-day');
+            if (!el || el.value) return;
+            const t = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) + 'T12:00:00Z');
+            t.setUTCDate(t.getUTCDate() + 1);
+            el.value = t.toISOString().slice(0, 10);
+        }
+        async function wsPrintDownload(kind, fmt, btn) {
+            const old = btn ? btn.textContent : '';
+            if (btn) { btn.disabled = true; btn.textContent = '...'; }
+            try {
+                let q = `fmt=${fmt}`;
+                if (kind === 'leaves') { const dv = (document.getElementById('adm-ws-print-day') || {}).value; if (dv) q += `&day=${dv}`; }
+                const res = await apiFetch(`/api/admin/work-status/print/${kind}?${q}`);
+                if (!res.ok) { alert('تعذّر تجهيز الملف.'); return; }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = (kind === 'leaves' ? 'الإجازات-المخططة' : 'ورديات-الأسبوع-القادم') + '.' + fmt;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            } finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
+        }
+
         function closeWsEdit() { document.getElementById('ws-edit-modal').classList.add('hidden'); wsEditCtx = null; }
         function wsEditHint() {
             const v = document.getElementById('ws-edit-status').value;
             const sv = document.getElementById('ws-edit-shift').value;
-            const sh = { '': '', 'صباحية': 'وردية صباحية: السبت إجازة رسمية لها.', 'مسائية': 'وردية مسائية: السبت يوم عمل عادي.', 'ليلية': 'وردية ليلية: السبت يوم عمل عادي.' };
-            const shiftNote = sv ? ('الوردية تسري من «من تاريخ» حتى «إلى تاريخ»، ولو تركته فاضي تفضل سارية حتى تغييرها. الفترات القديمة المتداخلة بتتقصّ ولا تتحذف. ' + sh[sv]) : '';
+            const sh = { '': '', 'صباحية': 'الوردية الأولى: السبت إجازة رسمية لها.', 'مسائية': 'الوردية الثانية: السبت يوم عمل عادي.', 'ليلية': 'الوردية الثالثة: السبت يوم عمل عادي.' };
+            const weekNote = 'الأسبوع من السبت للجمعة، والأزرار السريعة بتملا من السبت إلى الخميس. الجمعة إجازة رسمية، والسبت إجازة رسمية للوردية الأولى إلا لو سجلته مخططة أو شغال.';
+            const shiftNote = sv ? (weekNote + '\n' + 'الوردية تسري من «من تاريخ» حتى «إلى تاريخ»، ولو تركته فاضي تفضل سارية حتى تغييرها. الفترات القديمة المتداخلة بتتقصّ ولا تتحذف. ' + sh[sv]) : '';
             const hints = {
                 '': '',
                 'شغال': 'يوم عمل. لو اليوم جمعة أو سبت (وردية أولى) بيتسجل كاستثناء «شغال». في الأيام العادية بيشيل أي إجازة مسجلة.',
@@ -3940,7 +4017,7 @@
                     <td class="py-2 pr-1 font-bold text-slate-700">${m.name} <span class="text-slate-400 font-mono text-[10px]">${m.sap_id}</span></td>
                     <td class="text-slate-500">${m.department || ''}</td>
                     <td>${wsStatusBadge(m.status)}</td>
-                    <td class="font-bold text-slate-600">${m.shift ? 'وردية ' + m.shift : '—'}</td>
+                    <td class="font-bold text-slate-600">${m.shift ? wsShiftLabel(m.shift) : '—'}</td>
                     <td class="text-left"><button onclick="openWsEdit('${m.sap_id}', '${(m.name || '').replace(/['"\\<>]/g, '')}', '${data.date}', '${m.status}', '${(m.shift || '').replace(/['"\\<>]/g, '')}')" title="تعديل الحالة" class="text-blue-500 hover:text-blue-700 p-1"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button></td></tr>`).join('')}</tbody></table></div>`;
         }
 
@@ -3965,7 +4042,7 @@
             const data = res.ok ? await res.json() : { shifts: [] };
             if (!data.shifts || !data.shifts.length) { cont.innerHTML = '<p class="text-xs text-slate-400">لا توجد ورديات مسجلة بعد.</p>'; return; }
             cont.innerHTML = data.shifts.map(s => `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-50">
-                <div class="text-xs"><span class="font-bold text-slate-700">${s.name || '—'}</span> <span class="text-slate-400 font-mono text-[10px]">${s.sap_id}</span> — وردية ${s.shift}</div>
+                <div class="text-xs"><span class="font-bold text-slate-700">${s.name || '—'}</span> <span class="text-slate-400 font-mono text-[10px]">${s.sap_id}</span> — ${wsShiftLabel(s.shift)}</div>
                 <div class="flex items-center gap-2 shrink-0"><span class="text-xs font-mono text-slate-500">${s.from_date} ← ${(s.to_date || '') >= '2099' ? 'مفتوحة' : s.to_date}</span>
                     <button onclick="deleteWsRow('shifts', ${s.id})" title="حذف" class="text-rose-400 hover:text-rose-600"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></div></div>`).join('');
         }
@@ -3984,13 +4061,19 @@
                 const res = await apiFetch('/api/work-status/me');
                 if (!res.ok) { cont.innerHTML = ''; return; }
                 const d = await res.json();
+                const wdNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+                const upcoming = (d.days || []).slice(2).filter(x => x.status && x.status !== 'شغال' && x.status !== 'إجازة رسمية');
+                const upcomingHtml = `<div class="mt-3 border border-slate-200/70 rounded-2xl p-3 bg-slate-50/50">
+                        <p class="text-xs font-bold text-slate-700 mb-2">إجازاتي القادمة <span class="text-[10px] text-slate-400 font-semibold">(خلال الأسبوعين الجايين)</span></p>
+                        ${upcoming.length ? upcoming.map(x => `<div class="flex items-center justify-between gap-2 py-1.5 border-t border-slate-100 first:border-t-0"><span class="text-xs font-bold text-slate-600">${wdNames[new Date(x.date + 'T12:00:00Z').getUTCDay()]} <span class="font-mono text-slate-400 text-[11px]">${x.date}</span></span>${wsStatusBadge(x.status)}</div>`).join('') : '<p class="text-[11px] text-slate-400">مفيش إجازات مسجلة لك في الفترة الجاية.</p>'}
+                    </div>`;
                 const shiftCard = (title, s, wk) => {
                     if (!s) return `<div class="flex-1 min-w-[140px] border border-slate-200/70 rounded-2xl p-3 bg-slate-50/50 text-center">
                         <p class="text-[11px] text-slate-400 font-bold mb-1">${title}</p>
                         <p class="text-xs text-slate-400">لم تُسجل وردية بعد</p></div>`;
                     return `<div class="flex-1 min-w-[140px] border border-violet-200/70 bg-violet-50/50 rounded-2xl p-3 text-center">
                         <p class="text-[11px] text-violet-500 font-bold mb-1">${title} <span class="font-mono">(${wk.from} ← ${wk.to})</span></p>
-                        <p class="text-sm font-bold text-violet-800">وردية ${s.shift}</p>
+                        <p class="text-sm font-bold text-violet-800">${wsShiftLabel(s.shift)}</p>
                         ${s.carried ? '<p class="text-[10px] text-slate-400 mt-0.5">آخر وردية مسجلة — سارية حتى رفع جدول جديد</p>' : ''}</div>`;
                 };
                 cont.innerHTML = `
@@ -4000,7 +4083,7 @@
                         <div class="border border-slate-200/70 rounded-2xl p-3 text-center bg-slate-50/50">
                             <p class="text-[11px] text-slate-400 font-bold mb-1">بكره <span class="font-mono">${d.tomorrow.date}</span></p>${wsStatusBadge(d.tomorrow.status)}${d.tomorrow.released === false ? `<p class="text-[10px] text-slate-400 font-semibold mt-1">بتظهر بعد الساعة ${d.tomorrow.release_hour > 12 ? d.tomorrow.release_hour - 12 : d.tomorrow.release_hour} ${d.tomorrow.release_hour >= 12 ? 'م' : 'ص'}</p>` : ''}</div>
                     </div>
-                    <div class="flex gap-2 mb-1 flex-wrap">${shiftCard('ورديتك الأسبوع ده', d.shift_current_week, d.current_week)}${shiftCard('ورديتك الأسبوع الجاي', d.shift_next_week, d.next_week)}</div>`;
+                    <div class="flex gap-2 mb-1 flex-wrap">${shiftCard('ورديتك الأسبوع ده', d.shift_current_week, d.current_week)}${shiftCard('ورديتك الأسبوع الجاي', d.shift_next_week, d.next_week)}</div>${upcomingHtml}`;
             } catch (e) {
                 cont.innerHTML = '<p class="text-xs text-slate-400">تعذر تحميل حالة العمل.</p>';
             }
@@ -10482,6 +10565,11 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                 <div><label class="block text-[11px] font-bold text-slate-600 mb-1">من تاريخ</label><input id="ws-edit-from" type="date" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono"></div>
                 <div><label class="block text-[11px] font-bold text-slate-600 mb-1">إلى تاريخ (اختياري)</label><input id="ws-edit-to" type="date" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono"></div>
             </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[11px] font-bold text-slate-500">أسبوع سريع (السبت ← الخميس):</span>
+                <button type="button" onclick="wsEditWeek(0)" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200">من سبت الأسبوع ده</button>
+                <button type="button" onclick="wsEditWeek(1)" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200">من سبت الأسبوع الجاي</button>
+            </div>
             <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">الحالة الجديدة</label>
                 <select id="ws-edit-status" onchange="wsEditHint()" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
@@ -10491,7 +10579,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">الوردية</label>
                 <select id="ws-edit-shift" onchange="wsEditHint()" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
-                    <option value="">بدون تغيير</option><option value="صباحية">صباحية</option><option value="مسائية">مسائية</option><option value="ليلية">ليلية</option>
+                    <option value="">بدون تغيير</option><option value="صباحية">الوردية الأولى</option><option value="مسائية">الوردية الثانية</option><option value="ليلية">الوردية الثالثة</option>
                 </select>
             </div>
             <div>

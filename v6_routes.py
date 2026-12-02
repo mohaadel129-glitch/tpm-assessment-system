@@ -141,10 +141,29 @@ def _norm_leave_type(v) -> Optional[str]:
     return None
 
 
+SHIFT_LABELS = {"صباحية": "الأولى", "مسائية": "الثانية", "ليلية": "الثالثة"}
+
+
+def shift_label(v) -> str:
+    """اسم العرض للوردية: «الوردية الأولى/الثانية/الثالثة» (القيمة المخزّنة تفضل صباحية/مسائية/ليلية)."""
+    v = str(v or "").strip()
+    return ("الوردية " + SHIFT_LABELS[v]) if v in SHIFT_LABELS else (("وردية " + v) if v else "")
+
+
 def _norm_shift(v) -> Optional[str]:
     s = str(v or "").strip()
     if not s:
         return None
+    _t = s.replace("الوردية", "").replace("وردية", "").replace("شيفت", "").strip()
+    _t = _t.replace("أ", "ا").replace("إ", "ا")
+    if _t.startswith("ال"):
+        _t = _t[2:]
+    if _t in ("اولى", "اول", "1", "١", "الاولى", "ولى") or _t.startswith("اولى"):
+        return "صباحية"
+    if _t in ("ثانية", "تانية", "ثاني", "تاني", "2", "٢") or _t.startswith(("ثانية", "تانية")):
+        return "مسائية"
+    if _t in ("ثالثة", "تالتة", "ثالث", "تالت", "3", "٣") or _t.startswith(("ثالثة", "تالتة")):
+        return "ليلية"
     if "صباح" in s:
         return "صباحية"
     if "مسا" in s or "عصر" in s:
@@ -193,6 +212,8 @@ async def upload_leaves(file: UploadFile = File(...), admin: Dict = Depends(get_
         if not sap:
             errors.append(f"سطر {n}: الرقم الساب فارغ")
             continue
+        if not str(_cell(row, i_type) or "").strip():
+            continue  # خانة النوع فاضية (سطر القالب لم يُعبّأ): نتجاهله بدون خطأ
         if not ltype:
             errors.append(f"سطر {n}: نوع الإجازة يجب أن يكون «مخططة» أو «بالخصم» أو «شغال» (استثناء يوم عمل)")
             continue
@@ -291,8 +312,7 @@ async def upload_shifts(file: UploadFile = File(...), admin: Dict = Depends(get_
             errors.append(f"سطر {n}: الرقم الساب فارغ")
             continue
         if not shift:
-            errors.append(f"سطر {n}: الوردية فارغة")
-            continue
+            continue  # خانة الوردية فاضية (سطر القالب لم يُعبّأ): نتجاهله بدون خطأ
         if not d_from or not d_to:
             errors.append(f"سطر {n}: تاريخا «من» و«إلى» مطلوبان بصيغة سنة-شهر-يوم")
             continue
@@ -339,7 +359,7 @@ async def upload_shifts(file: UploadFile = File(...), admin: Dict = Depends(get_
             d_from, d_to, shift = items[-1]
             create_notification(
                 c, is_pg, sap,
-                f"ورديتك من {d_from} إلى {d_to}: {shift}",
+                f"ورديتك من {d_from} إلى {d_to}: {shift_label(shift)}",
                 "تم تحديث جدول ورديتك. التفاصيل في صفحتك الشخصية.",
                 "profile",
             )
@@ -496,10 +516,11 @@ def admin_set_status(
     ولا يؤثر على التقييم أو الجزاءات (لا يوجد ربط لها بالإجازات)."""
     status = (status or "").strip()
     shift = (shift or "").strip()
+    shift = _norm_shift(shift) or ""
     if status and status not in SET_STATUS_CHOICES:
         raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو تلقائي.")
     if shift and shift not in SHIFT_TYPES:
-        raise HTTPException(status_code=400, detail="الوردية لازم تكون: صباحية أو مسائية أو ليلية.")
+        raise HTTPException(status_code=400, detail="الوردية لازم تكون: الأولى أو الثانية أو الثالثة.")
     if not status and not shift:
         raise HTTPException(status_code=400, detail="اختر حالة جديدة أو وردية جديدة.")
     try:
@@ -553,7 +574,7 @@ def admin_set_status(
             )
             if notify == "1":
                 rng = f"من {f_iso}" + (f" إلى {t_iso}" if t_iso != "2099-12-31" else " حتى إشعار آخر")
-                create_notification(c, is_pg, sap, f"ورديتك {rng}: {shift}", "عدّلت الإدارة وردية عملك. التفاصيل في صفحتك الشخصية.", "profile")
+                create_notification(c, is_pg, sap, f"ورديتك {rng}: {shift_label(shift)}", "عدّلت الإدارة وردية عملك. التفاصيل في صفحتك الشخصية.", "profile")
         results = []
         for iso in (days if status else []):
             c.execute(f"DELETE FROM member_leaves WHERE sap_id = {ph} AND leave_date = {ph}", (sap, iso))
@@ -652,7 +673,8 @@ def _member_shift_for(c, is_pg: bool, sap: str, d: str) -> Optional[Dict[str, st
 
 
 def _iso_week_bounds(d: date):
-    start = d - timedelta(days=d.weekday())
+    """الأسبوع عند الإدارة يبدأ السبت وينتهي الجمعة (weekday: الاثنين=0 ... السبت=5)."""
+    start = d - timedelta(days=(d.weekday() + 2) % 7)
     return start, start + timedelta(days=6)
 
 
@@ -689,8 +711,8 @@ def my_work_status(user: Dict = Depends(get_current_user)):
         w_start, w_end = _iso_week_bounds(today)
         nw_start, nw_end = w_start + timedelta(days=7), w_end + timedelta(days=7)
         shift_now = _member_shift_for(c, is_pg, sap, today.isoformat())
-        # وردية الأسبوع القادم: منتصف الأسبوع القادم كي تلتقط الفترات الجزئية
-        shift_next = _member_shift_for(c, is_pg, sap, (nw_start + timedelta(days=3)).isoformat())
+        # وردية الأسبوع القادم: من أول يوم فيه (السبت)، فالوردية الجديدة تبدأ من السبت
+        shift_next = _member_shift_for(c, is_pg, sap, nw_start.isoformat())
 
         return {
             "today": {"date": today.isoformat(), "status": _status(today)},
@@ -802,3 +824,234 @@ def maybe_v6_daily():
         conn.close()
     except Exception as e:
         print(f"v6 daily exception: {e}")
+
+
+# ==================== طباعة PDF / صورة: إجازات الغد المخططة + ورديات الأسبوع القادم ====================
+_AR_DAYS = {0: "الاثنين", 1: "الثلاثاء", 2: "الأربعاء", 3: "الخميس", 4: "الجمعة", 5: "السبت", 6: "الأحد"}
+
+
+def _ar_date(d: date) -> str:
+    return f"{_AR_DAYS[d.weekday()]} {d.strftime('%d-%m-%Y')}"
+
+
+def _pdf_to_png(pdf_bytes: bytes) -> bytes:
+    """يحوّل صفحات الـPDF لصورة PNG واحدة (الصفحات تحت بعض) — نفس تصميم الـPDF بالظبط."""
+    try:
+        import pymupdf as _mu
+    except Exception:
+        try:
+            import fitz as _mu
+        except Exception:
+            raise HTTPException(status_code=501, detail="تحويل الصورة غير متاح على السيرفر حاليًا.")
+    from PIL import Image
+    doc = _mu.open(stream=pdf_bytes, filetype="pdf")
+    pages = []
+    for pg in doc:
+        pix = pg.get_pixmap(matrix=_mu.Matrix(2, 2), alpha=False)
+        pages.append(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
+    doc.close()
+    if len(pages) == 1:
+        sheet = pages[0]
+    else:
+        sheet = Image.new("RGB", (pages[0].width, sum(p.height for p in pages)), "white")
+        y = 0
+        for p in pages:
+            sheet.paste(p, (0, y))
+            y += p.height
+    out = io.BytesIO()
+    sheet.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def _print_response(pdf_bytes: bytes, fmt: str, fname: str):
+    from fastapi.responses import Response
+    if (fmt or "pdf").lower() == "png":
+        return Response(content=_pdf_to_png(pdf_bytes), media_type="image/png",
+                        headers={"Content-Disposition": f'attachment; filename="{fname}.png"'})
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}.pdf"'})
+
+
+@router.get("/api/admin/work-status/print/leaves")
+def admin_print_planned_leaves(day: str = "", fmt: str = "pdf", admin: Dict = Depends(get_current_admin)):
+    """طباعة الإجازات المخططة ليوم (الافتراضي: بكرة) — PDF أو صورة PNG، بلوجو إتقان والعربي وبنها."""
+    import pdf_design as pd
+    import site_config
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas as rl_canvas
+    try:
+        d = date.fromisoformat(day) if day else cairo_today() + timedelta(days=1)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="تاريخ غير صالح.")
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    ph = _ph(is_pg)
+    try:
+        c.execute(
+            f"""SELECT ml.sap_id, COALESCE(NULLIF(u.name, ''), ml.name), COALESCE(u.department, '')
+                FROM member_leaves ml LEFT JOIN users u ON u.sap_id = ml.sap_id
+                WHERE ml.leave_date = {ph} AND ml.leave_type = {ph}
+                ORDER BY 2""",
+            (d.isoformat(), "مخططة"),
+        )
+        rows = c.fetchall()
+    finally:
+        conn.close()
+    buf = io.BytesIO()
+    pc = rl_canvas.Canvas(buf, pagesize=A4)
+    doc = pd.Doc(pc, "الإجازات المخططة", str(site_config.get("factory_name") or ""), _ar_date(d), spread=True)
+    doc.kpis([("عدد الإجازات المخططة", str(len(rows)), pd.AMBER)])
+    doc.section("قائمة الإجازات المخططة", pd.AMBER)
+    doc.table(["#", "الاسم", "SAP", "القسم"], [0.7, 3.6, 1.6, 3],
+              [[i, r[1], r[0], r[2] or "—"] for i, r in enumerate(rows, 1)],
+              aligns=["c", "r", "c", "r"], empty_text="لا توجد إجازات مخططة في هذا اليوم.")
+    doc.finish()
+    return _print_response(buf.getvalue(), fmt, f"planned-leaves-{d.isoformat()}")
+
+
+@router.get("/api/admin/work-status/print/shifts")
+def admin_print_next_week_shifts(fmt: str = "pdf", week_start: str = "", admin: Dict = Depends(get_current_admin)):
+    """طباعة ورديات الأسبوع القادم (السبت ← الجمعة) مجمّعة حسب الوردية — PDF أو صورة PNG."""
+    import pdf_design as pd
+    import site_config
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas as rl_canvas
+    try:
+        if week_start:
+            nw_start, _e = _iso_week_bounds(date.fromisoformat(week_start))
+        else:
+            w_start, _e = _iso_week_bounds(cairo_today())
+            nw_start = w_start + timedelta(days=7)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="تاريخ غير صالح.")
+    nw_end = nw_start + timedelta(days=6)
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    try:
+        c.execute("SELECT sap_id, name, department FROM users ORDER BY name")
+        users = c.fetchall()
+        groups: Dict[str, list] = {}
+        for sap, name, dept in users:
+            sh = _member_shift_for(c, is_pg, str(sap), nw_start.isoformat())
+            groups.setdefault((sh or {}).get("shift") or "", []).append((str(sap), name, dept or ""))
+    finally:
+        conn.close()
+    order = ["صباحية", "مسائية", "ليلية"]
+    keys = [k for k in order if k in groups] + sorted(k for k in groups if k and k not in order)
+    if "" in groups:
+        keys.append("")
+    accent = {"صباحية": pd.AMBER, "مسائية": pd.BLUE, "ليلية": pd.NAVY}
+    buf = io.BytesIO()
+    pc = rl_canvas.Canvas(buf, pagesize=A4)
+    doc = pd.Doc(pc, "ورديات الأسبوع القادم", str(site_config.get("factory_name") or ""),
+                 f"من {_ar_date(nw_start)} إلى {_ar_date(nw_end)}", spread=True)
+    doc.kpis([(shift_label(k) if k else "بدون وردية", str(len(groups[k])), accent.get(k, pd.GREEN if k else pd.MUTED)) for k in keys[:4]]
+             or [("الموظفين", "0", pd.MUTED)])
+    for k in keys:
+        doc.need(min(4.4 + 0.75 * len(groups[k]), 5.5) * pd.cm)  # العنوان + رأس الجدول + أول صفين على نفس الصفحة
+        doc.section(shift_label(k) if k else "بدون وردية مسجلة", accent.get(k, pd.GREEN if k else pd.MUTED))
+        doc.table(["#", "الاسم", "SAP", "القسم"], [0.7, 3.6, 1.6, 3],
+                  [[i, r[1], r[0], r[2] or "—"] for i, r in enumerate(groups[k], 1)],
+                  aligns=["c", "r", "c", "r"])
+    if doc.y - 3.0 * pd.cm > 2.0 * pd.cm:
+        doc.note_box("تنبيه", "الجمعة إجازة رسمية، والسبت إجازة رسمية للوردية الأولى إلا إذا سُجّل يوم عمل أو إجازة مخططة.", pd.BLUE)
+    doc.finish()
+    return _print_response(buf.getvalue(), fmt, f"shifts-{nw_start.isoformat()}")
+
+
+# ==================== قوالب Excel الجاهزة للتعبئة (الورديات / الإجازات) ====================
+def _xlsx_template(title: str, headers: List[str], rows: List[list], widths: List[int], dv: Dict[int, str],
+                   date_cols: List[int], notes: List[str], fname: str):
+    from fastapi.responses import Response
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
+    wb = Workbook()
+    ws = wb.active
+    ws.title = title
+    ws.sheet_view.rightToLeft = True
+    ws.append(headers)
+    for r in rows:
+        ws.append(r)
+    for i, h in enumerate(ws[1], 1):
+        h.font = Font(bold=True, color="FFFFFF")
+        h.fill = PatternFill("solid", fgColor="0B2545")
+        h.alignment = Alignment(horizontal="center")
+        ws.column_dimensions[h.column_letter].width = widths[i - 1]
+    last = max(len(rows) + 1, 2) + 300
+    for col, formula in dv.items():
+        v = DataValidation(type="list", formula1=formula, allow_blank=True)
+        ws.add_data_validation(v)
+        L = ws.cell(row=1, column=col).column_letter
+        v.add(f"{L}2:{L}{last}")
+    for col in date_cols:
+        for r in range(2, last + 1):
+            ws.cell(row=r, column=col).number_format = "yyyy-mm-dd"
+    ws.freeze_panes = "A2"
+    info = wb.create_sheet("تعليمات")
+    info.sheet_view.rightToLeft = True
+    info.column_dimensions["A"].width = 110
+    for n in notes:
+        info.append([n])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return Response(content=buf.getvalue(),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}.xlsx"'})
+
+
+@router.get("/api/admin/work-status/template/shifts")
+def admin_template_shifts(filled: int = 0, admin: Dict = Depends(get_current_admin)):
+    """قالب ورديات جاهز: كل الموظفين، الوردية الحالية، والفترة = سبت الأسبوع القادم إلى الخميس."""
+    w_start, _e = _iso_week_bounds(cairo_today())
+    nw_start = w_start + timedelta(days=7)
+    nw_thu = nw_start + timedelta(days=5)
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    try:
+        c.execute("SELECT sap_id, name FROM users ORDER BY name")
+        users = c.fetchall() if filled else []
+        rows = []
+        for sap, name in users:
+            sh = _member_shift_for(c, is_pg, str(sap), nw_start.isoformat())
+            lab = ("الوردية " + SHIFT_LABELS[sh["shift"]]) if sh and sh.get("shift") in SHIFT_LABELS else ""
+            rows.append([str(sap), name, lab, nw_start, nw_thu])
+    finally:
+        conn.close()
+    notes = [
+        ("قالب رفع الورديات (متملي بكل الموظفين والوردية الحالية، والفترة من سبت الأسبوع القادم إلى الخميس)." if filled else
+         f"قالب رفع الورديات (فاضي). اكتب سطر لكل موظف: الرقم الساب (SAP) | الاسم | الوردية | من تاريخ | إلى تاريخ. مثال للأسبوع القادم: من {nw_start.isoformat()} إلى {nw_thu.isoformat()}."),
+        "عدّل عمود «الوردية» (اختيار من قائمة: الوردية الأولى / الثانية / الثالثة). الأسماء القديمة (صباحية / مسائية / ليلية) مقبولة برضه.",
+        "الصفوف اللي خانة الوردية فيها فاضية بتتجاهل ومش بتتغير. تقدر تمسح أي صف مش عايز تغيّره.",
+        "التاريخ بصيغة سنة-شهر-يوم. الأسبوع من السبت للجمعة، والجمعة إجازة رسمية. لو عايز الوردية تفضل سارية لحد التغيير، حط «إلى تاريخ» بعيد (مثلًا 2099-12-31).",
+        "لا تغيّر أسماء الأعمدة في الصف الأول. SAP لازم يكون موجود ضمن المستخدمين.",
+    ]
+    return _xlsx_template("الورديات", ["الرقم الساب (SAP)", "الاسم", "الوردية", "من تاريخ", "إلى تاريخ"], rows,
+                          [20, 28, 22, 16, 16], {3: '"الوردية الأولى,الوردية الثانية,الوردية الثالثة"'}, [4, 5], notes,
+                          "shifts-template-filled" if filled else "shifts-template")
+
+
+@router.get("/api/admin/work-status/template/leaves")
+def admin_template_leaves(day: str = "", filled: int = 0, admin: Dict = Depends(get_current_admin)):
+    """قالب إجازات جاهز: كل الموظفين بتاريخ بكرة (أو day) وخانة نوع الإجازة فاضية للتعبئة."""
+    try:
+        d = date.fromisoformat(day) if day else cairo_today() + timedelta(days=1)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="تاريخ غير صالح.")
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    try:
+        c.execute("SELECT sap_id, name FROM users ORDER BY name")
+        rows = [[str(sap), name, "", d] for sap, name in c.fetchall()] if filled else []
+    finally:
+        conn.close()
+    notes = [
+        ("قالب رفع الإجازات (متملي بكل الموظفين وتاريخ " + d.isoformat() + ")." if filled else
+         "قالب رفع الإجازات (فاضي). اكتب سطر لكل موظف لكل يوم: الرقم الساب (SAP) | الاسم | نوع الإجازة | التاريخ (سنة-شهر-يوم، مثال " + d.isoformat() + ")."),
+        "اختار «نوع الإجازة» من القائمة: مخططة / بالخصم / شغال. «شغال» معناها يوم عمل صريح (استثناء من إجازة الجمعة أو السبت).",
+        "الصفوف اللي خانة النوع فيها فاضية بتتجاهل. سيبها فاضية لأي موظف مالوش إجازة.",
+        "لإجازة يوم تاني: انسخ الصف وغيّر التاريخ (سنة-شهر-يوم). سطر لكل موظف لكل يوم.",
+        "لا تغيّر أسماء الأعمدة في الصف الأول.",
+    ]
+    return _xlsx_template("الإجازات", ["الرقم الساب (SAP)", "الاسم", "نوع الإجازة", "التاريخ"], rows,
+                          [20, 28, 20, 16], {3: '"مخططة,بالخصم,شغال"'}, [4], notes, "leaves-template-filled" if filled else "leaves-template")
