@@ -5230,12 +5230,35 @@
             } else if (type === 'select') {
                 inner = `<select id="tpmf-${key}" class="${base}">${(opts.options || []).map(o => `<option value="${tpmEsc(o)}">${o === '' ? '— تلقائي (حسب الاعتماد)' : tpmEsc(o)}</option>`).join('')}</select>`;
             } else if (type === 'people') {
-                inner = `<input id="tpmf-${key}" list="tpm-people-list" class="${base}${opts.readonly ? ' bg-slate-100 text-slate-600' : ''}" placeholder="${opts.ph || ''}" value="${tpmEsc(opts.value || '')}" ${opts.readonly ? 'readonly' : ''}>`;
+                inner = `<input id="tpmf-${key}" list="tpm-people-list" class="${base}${opts.readonly ? ' bg-slate-100 text-slate-600' : ''}" placeholder="${opts.ph || ''}" value="${tpmEsc(opts.value || '')}" ${opts.readonly ? 'readonly' : ''}>` +
+                    `<p id="tpmf-${key}-hint" class="hidden text-[10px] font-bold text-blue-600"></p>`;
             } else {
                 inner = `<input id="tpmf-${key}" type="${type}" class="${base}" placeholder="${opts.ph || ''}" ${opts.readonly ? 'readonly' : ''} value="${opts.value || ''}">`;
             }
             return `<label class="block space-y-1 ${opts.span ? 'sm:col-span-' + opts.span : ''}">
                 <span class="text-[11px] font-bold text-slate-500">${label}</span>${inner}</label>`;
+        }
+
+        // إظهار رقم الساب والإدارة تلقائيًا عند اختيار الاسم، وملء خانة الإدارة لصاحب النموذج
+        function tpmPersonHint(input) {
+            const hint = document.getElementById(input.id + '-hint');
+            const p = (TPM_META.people || []).find(x => x.name === input.value.trim());
+            if (hint) {
+                if (p) { hint.textContent = [p.sap_id, p.department].filter(Boolean).join(' · '); hint.classList.remove('hidden'); }
+                else { hint.textContent = ''; hint.classList.add('hidden'); }
+            }
+            if (p && p.department && ['tpmf-owner', 'tpmf-issuer', 'tpmf-on_behalf_name'].includes(input.id)) {
+                const dep = document.getElementById('tpmf-department');
+                if (dep && (!dep.value.trim() || dep.dataset.auto === '1')) { dep.value = p.department; dep.dataset.auto = '1'; }
+            }
+        }
+        function tpmBindPeople() {
+            document.querySelectorAll('#tpm-form-fields input[list="tpm-people-list"]').forEach(el => {
+                el.addEventListener('input', () => tpmPersonHint(el));
+                tpmPersonHint(el);
+            });
+            const dep = document.getElementById('tpmf-department');
+            if (dep) dep.addEventListener('input', () => { delete dep.dataset.auto; });
         }
 
         function tpmBindLoss() {
@@ -5451,6 +5474,7 @@
             tpmBindFactoryMachine();
             tpmBindLoss();
             tpmBindProxy();
+            tpmBindPeople();
             Object.keys(TPM_MULTI).forEach(tpmMultiRender);
         }
 
@@ -5509,6 +5533,118 @@
         }
 
         // ---------- التفاصيل والمراجعة ----------
+        // عرض تفاصيل السجل على الشاشة (مستقل تمامًا عن النموذج المطبوع)
+        const TPM_SEC_STYLE = {
+            blue:    {bar: 'bg-blue-50 border-blue-100',       dot: 'bg-blue-500',    txt: 'text-blue-800'},
+            emerald: {bar: 'bg-emerald-50 border-emerald-100', dot: 'bg-emerald-500', txt: 'text-emerald-800'},
+            rose:    {bar: 'bg-rose-50 border-rose-100',       dot: 'bg-rose-500',    txt: 'text-rose-800'},
+            amber:   {bar: 'bg-amber-50 border-amber-100',     dot: 'bg-amber-500',   txt: 'text-amber-800'},
+            violet:  {bar: 'bg-violet-50 border-violet-100',   dot: 'bg-violet-500',  txt: 'text-violet-800'},
+            indigo:  {bar: 'bg-indigo-50 border-indigo-100',   dot: 'bg-indigo-500',  txt: 'text-indigo-800'},
+            slate:   {bar: 'bg-slate-50 border-slate-200',     dot: 'bg-slate-400',   txt: 'text-slate-700'},
+        };
+        const TPM_EFF_AR = { P: 'إنتاجية', Q: 'جودة', C: 'تكلفة', D: 'نقل وتداول', S: 'أمان', M: 'روح معنوية' };
+        function tpmSec(title, color, inner) {
+            const c = TPM_SEC_STYLE[color] || TPM_SEC_STYLE.slate;
+            return `<div class="rounded-2xl border border-slate-200/70 bg-white overflow-hidden shadow-sm">
+                <div class="flex items-center gap-2 px-4 py-2.5 border-b ${c.bar}"><span class="w-2 h-2 rounded-full ${c.dot}"></span><p class="text-xs font-extrabold ${c.txt}">${title}</p></div>
+                <div class="p-4 space-y-3">${inner}</div></div>`;
+        }
+        function tpmKV(label, value) {
+            return `<div class="rounded-xl bg-slate-50/80 border border-slate-100 px-3 py-2"><p class="text-[10px] font-bold text-slate-400 mb-0.5">${tpmEsc(label)}</p><p class="text-xs font-bold text-slate-700 leading-5">${tpmEsc(String(value))}</p></div>`;
+        }
+        function tpmKVGrid(pairs) {
+            const h = pairs.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '').map(([l, v]) => tpmKV(l, v)).join('');
+            return h ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${h}</div>` : '';
+        }
+        function tpmPara(text, big) {
+            return `<p class="${big ? 'text-sm' : 'text-xs'} leading-7 text-slate-700 font-semibold whitespace-pre-line">${tpmEsc(text)}</p>`;
+        }
+        function tpmWhyList(whys, rootCause) {
+            const items = (whys || []).map((w, i) => w ? `<div class="flex items-start gap-2"><span class="shrink-0 w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-extrabold flex items-center justify-center mt-0.5">${i + 1}</span><p class="text-xs leading-6 text-slate-700 font-semibold">${tpmEsc(w)}</p></div>` : '').join('');
+            const root = rootCause ? `<div class="rounded-xl bg-rose-50/70 border border-rose-100 px-3 py-2"><p class="text-[10px] font-bold text-rose-500 mb-0.5">السبب الجذري</p><p class="text-xs font-bold text-rose-800 leading-6">${tpmEsc(rootCause)}</p></div>` : '';
+            return items + root;
+        }
+        function tpmFrameTable(arr, a, b, cols) {
+            const rows = (arr || []).filter(t => t[a] || t[b]).map(t => `<tr class="text-xs text-slate-700 font-semibold"><td class="border border-slate-100 px-2 py-1.5">${tpmEsc(t.date || '')}</td><td class="border border-slate-100 px-2 py-1.5">${tpmEsc(t[a] || '')}</td><td class="border border-slate-100 px-2 py-1.5">${tpmEsc(t[b] || '')}</td><td class="border border-slate-100 px-2 py-1.5">${tpmEsc(t.eval || '')}</td></tr>`).join('');
+            if (!rows) return '';
+            return `<table class="w-full text-right border-collapse rounded-xl overflow-hidden"><thead><tr class="text-[10px] font-bold text-slate-500 bg-slate-50">${cols.map(h => `<td class="border border-slate-100 px-2 py-1.5">${h}</td>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+        }
+        function tpmDetailSectionsHTML(it) {
+            const ex = it.extra || {};
+            const used = new Set(['images', 'teachers', 'lessons', 'team_members', 'whys', 'effect_texts', 'effects', 'prepared_by_sap', 'imported', 'on_behalf_of', 'on_behalf_name']);
+            let out = '';
+            const TOP = {
+                kaizen: ['model_no', 'kaizen_status', 'date', 'owner', 'department', 'factory', 'activity', 'start_date', 'end_date'],
+                opl: ['date', 'issuer', 'category', 'team', 'factory', 'machine_name'],
+                tags: ['date', 'tag_type', 'shift', 'factory', 'machine_name', 'location', 'part_number', 'part_name'],
+                why_why: ['date', 'day', 'issuer', 'job_title', 'department', 'team', 'circle'],
+                know_why: ['date', 'issuer', 'activity_head'],
+            }[TPM_KIND] || [];
+            const topPairs = TOP.map(k => {
+                used.add(k);
+                let v = ex[k];
+                if (TPM_KIND === 'kaizen' && k === 'activity' && v) {
+                    const a = Object.values(TPM_KZ_ACT).find(x => x[0] === v);
+                    if (a) v = a[0] + ' — ' + a[1];
+                }
+                return [TPM_FIELD_AR[k] || k, v];
+            });
+            const topGrid = tpmKVGrid(topPairs);
+            if (topGrid) out += topGrid;
+            if (TPM_KIND === 'kaizen') {
+                ['idea', 'before_text', 'after_text', 'cost_before', 'cost_impl', 'cost_after', 'benefit', 'root_cause'].forEach(k => used.add(k));
+                if (ex.idea) out += tpmSec('فكرة التحسين', 'blue', tpmPara(ex.idea, true));
+                if (ex.before_text || ex.after_text) out += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">` +
+                    (ex.before_text ? tpmSec('قبل التحسين (الوضع الحالي)', 'rose', tpmPara(ex.before_text)) : '') +
+                    (ex.after_text ? tpmSec('بعد التحسين (الفعل التصحيحي)', 'emerald', tpmPara(ex.after_text)) : '') + `</div>`;
+                if (ex.cost_before || ex.cost_impl || ex.cost_after || ex.benefit) {
+                    out += tpmSec('التكلفة والفايدة', 'amber',
+                        tpmKVGrid([['التكلفة قبل', ex.cost_before], ['تكلفة التنفيذ', ex.cost_impl], ['التكلفة بعد', ex.cost_after]]) +
+                        (ex.benefit ? `<div class="rounded-xl bg-emerald-50/70 border border-emerald-100 px-3 py-2"><p class="text-[10px] font-bold text-emerald-600 mb-0.5">الفايدة</p><p class="text-xs font-bold text-emerald-800 leading-6">${tpmEsc(ex.benefit)}</p></div>` : ''));
+                }
+                if (Array.isArray(ex.effects) && ex.effects.length) {
+                    out += tpmSec('تأثير التحسين', 'violet', `<div class="flex flex-wrap gap-2">` + ex.effects.map(k => {
+                        const t = (ex.effect_texts || {})[k];
+                        return `<span class="inline-flex items-center gap-1.5 rounded-full bg-violet-50 border border-violet-200 px-3 py-1.5 text-[11px] font-extrabold text-violet-700">${tpmEsc(k)} · ${tpmEsc(TPM_EFF_AR[k] || '')}${t ? `<span class="font-semibold text-violet-500">— ${tpmEsc(t)}</span>` : ''}</span>`;
+                    }).join('') + `</div>`);
+                }
+                if (Array.isArray(ex.whys) && ex.whys.some(w => w) || ex.root_cause) out += tpmSec('التحليل (لماذا؟)', 'indigo', tpmWhyList(ex.whys, ex.root_cause));
+            } else if (TPM_KIND === 'opl') {
+                used.add('body');
+                if (ex.body) out += tpmSec('الشرح', 'blue', tpmPara(ex.body, true));
+            } else if (TPM_KIND === 'why_why') {
+                used.add('countermeasure');
+                if (Array.isArray(ex.whys) && ex.whys.some(w => w)) out += tpmSec('التحليل (لماذا؟)', 'indigo', tpmWhyList(ex.whys));
+                if (ex.countermeasure) out += tpmSec('نقاط التحسين', 'emerald', tpmPara(ex.countermeasure, true));
+            } else if (TPM_KIND === 'know_why') {
+                ['purpose', 'how_to', 'consequence'].forEach(k => used.add(k));
+                out += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">` +
+                    (ex.purpose ? tpmSec('ما الذي يحدث إذا تركته كما هو؟', 'rose', tpmPara(ex.purpose)) : '') +
+                    (ex.consequence ? tpmSec('لماذا تحدث هذه المشكلة؟', 'amber', tpmPara(ex.consequence)) : '') +
+                    (ex.how_to ? tpmSec('الإجراء المتخذ لعلاجه', 'emerald', tpmPara(ex.how_to)) : '') + `</div>`;
+            } else if (TPM_KIND === 'tags') {
+                ['description', 'operator', 'inspector', 'executor', 'open_time', 'close_time', 'duration', 'delay_reason', 'phenomenon_type', 'main_loss', 'loss'].forEach(k => used.add(k));
+                if (ex.description) out += tpmSec('الإجراء التصحيحي', 'emerald', tpmPara(ex.description, true));
+                const people = tpmKVGrid([['المشغل', ex.operator], ['المفتش', ex.inspector], ['المنفذ', ex.executor]]);
+                if (people) out += tpmSec('المسؤولون', 'blue', people);
+                const times = tpmKVGrid([['وقت الفتح', ex.open_time], ['وقت الغلق', ex.close_time], ['المدة', ex.duration], ['سبب التأخير', ex.delay_reason]]);
+                if (times) out += tpmSec('التوقيت', 'slate', times);
+                const phen = tpmKVGrid([['نوع الظاهرة', ex.phenomenon_type], ['الفاقد الرئيسي', ex.main_loss], ['الفاقد', ex.loss]]);
+                if (phen) out += tpmSec('تصنيف الظاهرة', 'amber', phen);
+            }
+            if (Array.isArray(ex.team_members) && ex.team_members.length) {
+                out += tpmSec('فريق العمل', 'slate', `<div class="flex flex-wrap gap-2">` + ex.team_members.filter(m => m.name).map(m => `<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-slate-700">${tpmEsc(m.name)}${m.job ? `<span class="text-slate-400 font-semibold">· ${tpmEsc(m.job)}</span>` : ''}</span>`).join('') + `</div>`);
+            }
+            if (Array.isArray(ex.teachers) && ex.teachers.some(t => t.teacher || t.student)) out += tpmSec('النتيجة الفعلية', 'emerald', tpmFrameTable(ex.teachers, 'teacher', 'student', ['التاريخ', 'المعلم', 'الطالب', 'التقييم']));
+            if (Array.isArray(ex.lessons) && ex.lessons.some(t => t.from || t.to)) out += tpmSec('الدرس', 'indigo', tpmFrameTable(ex.lessons, 'from', 'to', ['التاريخ', 'من شرح', 'لمن شرح', 'التقييم']));
+            const rest = Object.entries(ex).filter(([k, v]) => !used.has(k) && v && typeof v !== 'object' && String(v).trim() !== '');
+            if (rest.length) out += tpmSec('بيانات إضافية', 'slate', tpmKVGrid(rest.map(([k, v]) => [TPM_FIELD_AR[k] || k, v])));
+            const imgs = (ex.images || []).map(im => `<img src="${tpmEsc(im.url)}" class="w-full rounded-2xl border border-slate-100">`).join('');
+            if (imgs) out += tpmSec('الصور', 'slate', `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${imgs}</div>`);
+            return out;
+        }
+
         async function tpmShowDetail(id) {
             const res = await apiFetch(`/api/tpm-forms/${TPM_KIND}/${id}`);
             if (!res.ok) return;
@@ -5521,26 +5657,7 @@
             document.getElementById('tpm-back-btn').classList.remove('hidden');
             const st = tpmStatusBadge(it);
             document.getElementById('tpm-detail-title').innerHTML = `${tpmEsc(it.title)} <span class="text-[10px] font-bold px-2.5 py-1 rounded-full ${st[1]}">${st[0]}</span>`;
-            const rows = Object.entries(ex).filter(([k, v]) => v && !['images', 'teachers', 'lessons', 'team_members', 'whys'].includes(k) && typeof v !== 'object')
-                .map(([k, v]) => `<div class="flex justify-between gap-3 text-xs border-b border-slate-50 pb-1.5"><span class="text-slate-400 font-bold">${tpmEsc(TPM_FIELD_AR[k] || k)}</span><span class="text-slate-700 font-semibold text-left">${tpmEsc(v)}</span></div>`).join('');
-            const imgs = (ex.images || []).map(im => `<img src="${tpmEsc(im.url)}" class="w-full rounded-2xl border border-slate-100">`).join('');
-            let extraSections = '';
-            if (Array.isArray(ex.whys) && ex.whys.some(w => w)) {
-                extraSections += `<div class="space-y-1 pt-2"><p class="text-[11px] font-bold text-slate-500">التحليل:</p>` +
-                    ex.whys.map((w, i) => w ? `<p class="text-xs text-slate-700"><b>لماذا ${i+1}:</b> ${tpmEsc(w)}</p>` : '').join('') + '</div>';
-            }
-            const frameRows = (arr, a, b) => (arr || []).filter(t => t[a] || t[b]).map(t => `<tr class="text-xs"><td class="border border-slate-100 px-2 py-1">${tpmEsc(t.date || '')}</td><td class="border border-slate-100 px-2 py-1">${tpmEsc(t[a] || '')}</td><td class="border border-slate-100 px-2 py-1">${tpmEsc(t[b] || '')}</td><td class="border border-slate-100 px-2 py-1">${tpmEsc(t.eval || '')}</td></tr>`).join('');
-            if (Array.isArray(ex.teachers) && ex.teachers.some(t => t.teacher || t.student)) {
-                extraSections += `<div class="pt-2"><p class="text-[11px] font-bold text-slate-500 mb-1">النتيجة الفعلية:</p><table class="w-full text-right"><tr class="text-[10px] text-slate-400"><td class="border border-slate-100 px-2 py-1">التاريخ</td><td class="border border-slate-100 px-2 py-1">المعلم</td><td class="border border-slate-100 px-2 py-1">الطالب</td><td class="border border-slate-100 px-2 py-1">التقييم</td></tr>${frameRows(ex.teachers, 'teacher', 'student')}</table></div>`;
-            }
-            if (Array.isArray(ex.lessons) && ex.lessons.some(t => t.from || t.to)) {
-                extraSections += `<div class="pt-2"><p class="text-[11px] font-bold text-slate-500 mb-1">الدرس:</p><table class="w-full text-right"><tr class="text-[10px] text-slate-400"><td class="border border-slate-100 px-2 py-1">التاريخ</td><td class="border border-slate-100 px-2 py-1">من شرح</td><td class="border border-slate-100 px-2 py-1">لمن شرح</td><td class="border border-slate-100 px-2 py-1">التقييم</td></tr>${frameRows(ex.lessons, 'from', 'to')}</table></div>`;
-            }
-            if (Array.isArray(ex.team_members) && ex.team_members.length) {
-                extraSections += `<p class="text-xs text-slate-700 pt-1"><b>فريق العمل:</b> ${ex.team_members.map(m => tpmEsc(m.name) + (m.job ? ' (' + tpmEsc(m.job) + ')' : '')).join('، ')}</p>`;
-            }
-            document.getElementById('tpm-detail-body').innerHTML = rows + extraSections +
-                (imgs ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">${imgs}</div>` : '') +
+            document.getElementById('tpm-detail-body').innerHTML = tpmDetailSectionsHTML(it) +
                 (it.review_note ? `<p class="text-[11px] text-slate-400">ملاحظة المراجعة: ${tpmEsc(it.review_note)}</p>` : '');
             const isAdmin = currentUser && (currentUser.accountType === 'admin' || currentUser.accountType === 'super_admin' || currentUser.role === 'super_admin');
             let acts = `<button onclick="tpmPrintDetail()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> طباعة</button>`;
@@ -5578,7 +5695,7 @@
             operator: 'المشغل', inspector: 'المفتش', executor: 'المنفذ', opened_by: 'فاتح التاج', open_time: 'وقت الفتح',
             close_time: 'وقت الغلق', duration: 'المدة', delay_reason: 'سبب التأخير',
             phenomenon_type: 'نوع الظاهرة', loss: 'الفاقد', why1: 'لماذا 1', why2: 'لماذا 2', why3: 'لماذا 3',
-            why4: 'لماذا 4', why5: 'لماذا 5',
+            why4: 'لماذا 4', why5: 'لماذا 5', main_loss: 'الفاقد الرئيسي', activity: 'النشاط',
         };
 
         async function tpmReview(action) {
