@@ -174,7 +174,7 @@
             *, *::before, *::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
             .reveal{ opacity:1 !important; transform:none !important; }
             #hero-canvas{ display:none; }
-            .ticker-track{ animation:none; white-space:normal; }
+            .ticker-track{ animation:tickerMove var(--tk-dur,90s) linear infinite !important; white-space:nowrap !important; }
         }
 
         /* ============ الوضع الليلي ============ */
@@ -2706,6 +2706,8 @@
                 <div id="tpm-review-box" class="hidden border-t border-slate-100 pt-3 space-y-2">
                     <p class="text-xs font-bold text-slate-500">مراجعة النموذج (للإدارة):</p>
                     <input id="tpm-review-note" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5" placeholder="ملاحظة المراجعة (اختياري)">
+                    <label id="tpm-review-kz-wrap" class="hidden block space-y-1"><span class="text-[11px] font-bold text-slate-500">حالة الكايزن بعد القرار — الافتراضي: اعتماد ← «قيد التنفيذ»، رفض ← «مرفوض»</span>
+                        <select id="tpm-review-kz" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5"></select></label>
                     <div class="flex gap-2">
                         <button onclick="tpmReview('approve')" class="text-xs font-bold px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-all">اعتماد</button>
                         <button onclick="tpmReview('reject')" class="text-xs font-bold px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition-all">رفض</button>
@@ -3185,6 +3187,7 @@
                 if (!t || !t.scrollWidth) return;
                 const dur = Math.min(900, Math.max(15, (t.scrollWidth / 2) / TICKER_PX_PER_SEC));
                 t.style.animationDuration = dur.toFixed(1) + 's';
+                t.style.setProperty('--tk-dur', dur.toFixed(1) + 's');
                 const bar = t.closest('.ticker-bar');
                 if (bar && !bar._tk) {
                     bar._tk = 1;
@@ -5009,11 +5012,17 @@
             const res = await apiFetch('/api/tpm-lists');
             if (!res.ok) { document.getElementById('lists-admin-box').innerHTML = '<p class="text-xs text-rose-600 font-bold">للأدمن المركزي فقط.</p>'; return; }
             const d = await res.json();
+            let mfRec = [], mfPeople = [];
+            try {
+                const rr = await apiFetch('/api/tpm-forms/machine-follow/recorders');
+                if (rr.ok) { const rd = await rr.json(); mfRec = rd.recorders || []; mfPeople = rd.people || []; }
+            } catch (e) {}
             LST = {
                 lists: d.lists.map(l => ({key: l.key, title: l.title, hint: l.hint, items: l.items.map(n => ({name: n, orig: n})), archived: l.archived || []})),
                 groups: d.groups.map(g => ({name: g.name, orig: g.name, losses: g.losses.map(n => ({name: n, orig: n}))})),
                 archLoss: d.archived_losses || [], archGroups: d.archived_groups || [],
                 machines: d.machines.map(m => ({...m})),
+                mfRecorders: mfRec, mfPeople: mfPeople,
             };
             listsRender();
         }
@@ -5056,9 +5065,27 @@
                     <label class="text-[11px] font-bold text-slate-600 whitespace-nowrap"><input type="checkbox" ${m.active ? 'checked' : ''} onchange="LST.machines[${i}].active=this.checked;listsRender()"> شغالة</label></div>`).join('') +
                 `<button onclick="LST.machines.push({id:0,name:'',area:'${E(facs[0] || '')}',active:true});listsRender()" class="text-xs font-bold text-blue-600">+ إضافة ماكينة</button>`;
             html += sec('الماكينات', 'أسماء الماكينات ومصنع كل ماكينة (إضافة، تعديل، إيقاف)', mb, 'listsSaveMachines()', false);
+            // المسموح لهم بتسجيل تقرير متابعة الماكينات
+            const recSet = new Set(LST.mfRecorders || []);
+            let rb = '<p class="text-[11px] text-slate-500">المعلَّمون هما بس اللي يقدروا يسجلوا تقرير متابعة الماكينات (مثلاً أعضاء فريق الصيانة الذاتية). الباقي يشوف بس. لو مفيش حد معلَّم: الأدمن بس اللي يسجل.</p>' +
+                '<div class="max-h-64 overflow-y-auto space-y-1 border border-slate-100 rounded-xl p-2">' +
+                (LST.mfPeople || []).map(p => `<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 py-0.5"><input type="checkbox" data-sap="${tpmEsc(p.sap_id)}" ${recSet.has(String(p.sap_id)) ? 'checked' : ''} onchange="mfRecToggle(this)"> ${tpmEsc(p.name)} <span class="text-slate-400 font-normal">${tpmEsc(p.sap_id)}${p.job ? ' · ' + tpmEsc(p.job) : ''}</span></label>`).join('') + '</div>';
+            html += sec('مسجلو تقرير متابعة الماكينات', 'تحديد الأشخاص المسموح لهم بتسجيل تقرير حالة الماكينات اليومي', rb, 'mfRecSave()', true);
             box.innerHTML = html;
         }
         function listsResolve(ref) { return eval(ref); }
+        function mfRecToggle(el) {
+            const s = String(el.dataset.sap);
+            LST.mfRecorders = LST.mfRecorders || [];
+            if (el.checked && !LST.mfRecorders.includes(s)) LST.mfRecorders.push(s);
+            if (!el.checked) LST.mfRecorders = LST.mfRecorders.filter(x => x !== s);
+        }
+        async function mfRecSave() {
+            const fd = new FormData(); fd.append('payload', JSON.stringify(LST.mfRecorders || []));
+            const res = await apiFetch('/api/tpm-forms/machine-follow/recorders', { method: 'POST', body: fd });
+            if (res.ok) { alert('تم الحفظ.'); TPM_MF = null; listsLoad(); }
+            else { const e = await res.json().catch(() => ({})); alert(e.detail || 'تعذر الحفظ.'); }
+        }
         function listsAdd(ref) { listsResolve(ref).push({name: '', orig: ''}); listsRender(); }
         function listsAddGroup() { LST.groups.push({name: '', orig: '', losses: []}); listsRender(); }
         function listsMove(_x, ref, i, d) { const a = listsResolve(ref), j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; listsRender(); }
@@ -5325,7 +5352,6 @@
                         <select id="tpmf-activity" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5">${Object.values(TPM_KZ_ACT).map(a => `<option value="${a[0]}">${a[0]} — ${a[1]}</option>`).join('')}</select></label>
                 </div>
                 ${tpmInput('موضوع التحسين (Kaizen Theme)', 'title')}
-                ${tpmInput('حالة الكايزن', 'kaizen_status', 'select', {options: [''].concat(TPM_META.kaizen_statuses || [])})}
                 ${tpmInput('فكرة التحسين (KAIZEN Idea)', 'idea', 'textarea', {rows: 3})}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     ${tpmInput('المشكلة / الوضع الحالي', 'before_text', 'textarea', {rows: 3})}
@@ -5522,6 +5548,13 @@
                 acts += `<button onclick="tpmCloseTag(${it.id})" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-all">غلق التاج</button>`;
             }
             document.getElementById('tpm-detail-actions').innerHTML = acts;
+            const kzWrap = document.getElementById('tpm-review-kz-wrap');
+            const showKz = it.can_review && it.status === 'pending_review' && TPM_KIND === 'kaizen';
+            kzWrap.classList.toggle('hidden', !showKz);
+            if (showKz) {
+                document.getElementById('tpm-review-kz').innerHTML = [''].concat((TPM_META && TPM_META.kaizen_statuses) || [])
+                    .map(o => `<option value="${tpmEsc(o)}">${o === '' ? '— تلقائي (حسب القرار)' : tpmEsc(o)}</option>`).join('');
+            }
             document.getElementById('tpm-review-box').classList.toggle('hidden', !(it.can_review && it.status === 'pending_review'));
             const ap = (it.approvers || []).map(a => a.name || a.sap_id).join('، ');
             const meta = [];
@@ -5552,6 +5585,8 @@
             const fd = new FormData();
             fd.append('action', action);
             fd.append('note', document.getElementById('tpm-review-note').value.trim());
+            if (TPM_KIND === 'kaizen' && !document.getElementById('tpm-review-kz-wrap').classList.contains('hidden'))
+                fd.append('kaizen_status', document.getElementById('tpm-review-kz').value);
             const res = await apiFetch(`/api/tpm-forms/${TPM_KIND}/${TPM_DETAIL.id}/review`, { method: 'POST', body: fd });
             if (res.ok) tpmShowDetail(TPM_DETAIL.id);
         }
@@ -5585,6 +5620,10 @@
                 TPM_MF = await r.json();
             }
             const m = TPM_MF, inp = 'w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5';
+            if (m.can_record === false) {
+                body.innerHTML = '<div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold text-amber-800 leading-6">تسجيل تقرير متابعة الماكينات مخصص لأفراد بعينهم بتحددهم الإدارة.<br>تقدر تطّلع على التقارير المسجلة من تبويب «ملخص التقارير» أو بالبحث برقم التقرير.</div>';
+                return;
+            }
             const sel = (id, arr, ph) => `<select id="${id}" class="${inp}"><option value="">${ph}</option>${arr.map(x => `<option>${tpmEsc(x)}</option>`).join('')}</select>`;
             body.innerHTML = `<div class="space-y-3">
                 <div class="grid grid-cols-2 gap-2">

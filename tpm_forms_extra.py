@@ -18,6 +18,28 @@ from tpm_forms_routes import (
 
 router = APIRouter()
 
+# المسموح لهم بتسجيل تقرير متابعة الماكينات (الأدمن المركزي يحددهم؛ فاضية = الأدمن بس)
+MF_RECORDERS_KEY = "mf_recorders"
+
+def _mf_recorders(conn, is_pg) -> list:
+    p = "%s" if is_pg else "?"
+    try:
+        c = conn.cursor()
+        c.execute(f"SELECT value FROM site_settings WHERE key = {p}", (MF_RECORDERS_KEY,))
+        row = c.fetchone()
+        if row and row[0]:
+            v = json.loads(row[0])
+            if isinstance(v, list):
+                return [str(x) for x in v]
+    except Exception:
+        pass
+    return []
+
+def _mf_can_record(recorders: list, user: Dict) -> bool:
+    if user.get("type") in ("admin", "super_admin") or "full_access" in (user.get("permissions") or []):
+        return True
+    return bool(recorders) and str(user.get("sap_id", "")) in recorders
+
 KIND_AR = {
     "opl": "OPL", "kaizen": "كايزن", "why_why": "لماذا-لماذا",
     "know_why": "اعرف لماذا", "tags": "التاجات",
@@ -977,6 +999,41 @@ MF_CHECK_AR = {
 }
 
 
+@router.get("/api/tpm-forms/machine-follow/recorders")
+def mf_recorders_get(admin: Dict = Depends(get_current_super_admin)):
+    conn, is_pg = get_db()
+    try:
+        rec = _mf_recorders(conn, is_pg)
+        c = conn.cursor()
+        c.execute("SELECT sap_id, name, role FROM users ORDER BY name")
+        people = [{"sap_id": r[0], "name": r[1], "job": r[2] or ""} for r in c.fetchall()]
+    finally:
+        conn.close()
+    return {"recorders": rec, "people": people}
+
+
+@router.post("/api/tpm-forms/machine-follow/recorders")
+def mf_recorders_set(payload: str = Form("[]"), admin: Dict = Depends(get_current_super_admin)):
+    try:
+        v = json.loads(payload or "[]")
+        if not isinstance(v, list):
+            raise ValueError
+        rec = [str(x).strip() for x in v if str(x).strip()][:200]
+    except Exception:
+        raise HTTPException(status_code=400, detail="بيانات غير صالحة.")
+    conn, is_pg = get_db()
+    ph = "%s" if is_pg else "?"
+    try:
+        c = conn.cursor()
+        c.execute(f"DELETE FROM site_settings WHERE key = {ph}", (MF_RECORDERS_KEY,))
+        c.execute(f"INSERT INTO site_settings (key, value) VALUES ({ph},{ph})",
+                  (MF_RECORDERS_KEY, json.dumps(rec, ensure_ascii=False)))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "recorders": rec}
+
+
 @router.get("/api/tpm-forms/machine-follow/meta")
 def mf_meta(user: Dict = Depends(get_current_any)):
     conn, is_pg = get_db()
@@ -992,11 +1049,13 @@ def mf_meta(user: Dict = Depends(get_current_any)):
         n, last = c.fetchone()
         c.execute("SELECT COALESCE(MAX(id),0)+1 FROM machine_follow")
         nxt = c.fetchone()[0]
+        rec = _mf_recorders(conn, is_pg)
     finally:
         conn.close()
     sup = [p for p in people if p["job"].strip() in ("مشرف إنتاج", "مشرف انتاج", "مشرف تحضير")] or people
     return {"factories": _mf_f, "types": _L["report_types"], "shifts": _L["shifts"], "checks": MF_CHECK_AR,
-            "supervisors": sup, "people": people, "next_no": str(nxt), "count": n, "last_date": last or ""}
+            "supervisors": sup, "people": people, "next_no": str(nxt), "count": n, "last_date": last or "",
+            "can_record": _mf_can_record(rec, user)}
 
 
 @router.post("/api/tpm-forms/machine-follow")
@@ -1025,6 +1084,8 @@ def mf_save(payload: str = Form(...), report_id: int = Form(0), user: Dict = Dep
             raise HTTPException(status_code=400, detail="نوع التقرير والمصنع والوردية مطلوبة.")
         require_page(conn, user, "tpm_machines")
         require_edit(conn, user, "tpm_machines")
+        if not _mf_can_record(_mf_recorders(conn, is_pg), user):
+            raise HTTPException(status_code=403, detail="تسجيل تقرير الماكينات مخصص لأفراد بعينهم بتحددهم الإدارة.")
         p = "%s" if is_pg else "?"
         c = conn.cursor()
         if report_id:

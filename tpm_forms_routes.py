@@ -531,6 +531,7 @@ def review_form(
     item_id: int,
     action: str = Form(...),
     note: str = Form(""),
+    kaizen_status: str = Form(""),
     admin: Dict = Depends(get_current_any),
 ):
     tbl = _ensure_kind(kind)
@@ -548,10 +549,25 @@ def review_form(
         _item = _row_to_dict(c, _row)
         if not can_review(conn, admin, tbl, _item):
             raise HTTPException(status_code=403, detail="الاعتماد لهذا النوع مخصص لمعتمدين محددين.")
+        extra_update = ""
+        params: list = [new_status, note.strip(), admin.get("sap_id", ""), cairo_now()]
+        ks = kaizen_status.strip()
+        if tbl == "kaizen" and ks:
+            from tpm_lists import get_lists
+            if ks not in get_lists(conn)["kaizen_statuses"]:
+                raise HTTPException(status_code=400, detail="حالة الكايزن غير معروفة.")
+            try:
+                extra = json.loads(_item.get("extra_json") or "{}")
+            except Exception:
+                extra = {}
+            extra["kaizen_status"] = ks
+            extra_update = f", extra_json = {ph}"
+            params.append(json.dumps(extra, ensure_ascii=False))
+        params.append(item_id)
         c.execute(
             f"""UPDATE {tbl} SET status = {ph}, review_note = {ph},
-                  reviewed_by = {ph}, reviewed_at = {ph} WHERE id = {ph}""",
-            (new_status, note.strip(), admin.get("sap_id", ""), cairo_now(), item_id),
+                  reviewed_by = {ph}, reviewed_at = {ph}{extra_update} WHERE id = {ph}""",
+            tuple(params),
         )
         conn.commit()
         # إشعار لصاحب النموذج بالقبول/الرفض (لا يؤثر فشله على الاعتماد)
