@@ -88,7 +88,7 @@ def require_page(conn, user: Dict, key: str):
 
 
 # ------------------------------------------------------------------ المعتمدون
-APPROVER_KINDS = ["opl", "kaizen", "why_why", "know_why", "tags"]
+APPROVER_KINDS = ["opl", "kaizen", "why_why", "know_why", "pdca", "tags"]
 KAIZEN_EFFECTS = ["P", "Q", "C", "D", "S", "M"]
 
 
@@ -232,9 +232,10 @@ KINDS = {
     "kaizen": "kaizen",
     "why_why": "why_why",
     "know_why": "know_why",
+    "pdca": "pdca",
     "tags": "tags",
 }
-PREFIX = {"opl": "OPL", "kaizen": "KZ", "why_why": "WW", "know_why": "KW", "tags": "TG"}
+PREFIX = {"opl": "OPL", "kaizen": "KZ", "why_why": "WW", "know_why": "KW", "pdca": "PD", "tags": "TG"}
 
 
 def _ph(is_pg: bool) -> str:
@@ -367,6 +368,14 @@ def insert_record(conn, is_pg, tbl, title, data, sap, status=None, closed=False)
                 VALUES ({ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
             (title, data.get("purpose", ""), data.get("consequence", ""),
              data.get("how_to", ""), data.get("frequency", ""),
+             data.get("machine_id") or None, sap, extra),
+        )
+    elif tbl == "pdca":
+        c.execute(
+            f"""INSERT INTO pdca (title, goal, plan_text, do_text, check_text, act_text, machine_id, status, created_by, extra_json)
+                VALUES ({ph},{ph},{ph},{ph},{ph},{ph},{ph},'pending_review',{ph},{ph})""",
+            (title, data.get("goal", ""), data.get("plan_text", ""), data.get("do_text", ""),
+             data.get("check_text", ""), data.get("act_text", ""),
              data.get("machine_id") or None, sap, extra),
         )
     elif tbl == "tags":
@@ -591,7 +600,7 @@ def review_form(
             if owner and owner != admin.get("sap_id", ""):
                 from shared import create_notification
                 label = {"opl": "OPL", "kaizen": "اقتراح كايزن", "why_why": "Why-Why",
-                         "know_why": "Know-Why", "tags": "تاج"}.get(tbl, "نموذج")
+                         "know_why": "Know-Why", "pdca": "PDCA", "tags": "تاج"}.get(tbl, "نموذج")
                 ttl = _item.get("title") or ""
                 if new_status == "approved":
                     n_title = f"✅ تم قبول {label}"

@@ -2695,6 +2695,7 @@
                     <button data-tpm-kind="kaizen" data-tpm-flag="tpm_kaizen" onclick="tpmSwitchKind('kaizen')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">كايزن</button>
                     <button data-tpm-kind="why_why" data-tpm-flag="tpm_why_why" onclick="tpmSwitchKind('why_why')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">تحليل لماذا-لماذا</button>
                     <button data-tpm-kind="know_why" data-tpm-flag="tpm_know_why" onclick="tpmSwitchKind('know_why')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">اعرف لماذا</button>
+                    <button data-tpm-kind="pdca" data-tpm-flag="tpm_pdca" onclick="tpmSwitchKind('pdca')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">PDCA</button>
                     <button data-tpm-kind="tags" data-tpm-flag="tpm_tags" onclick="tpmSwitchKind('tags')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">التاجات</button>
                     <button data-tpm-kind="machines" data-tpm-flag="tpm_machines" onclick="tpmSwitchKind('machines')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">الماكينات</button>
                     <button data-tpm-kind="targets" data-tpm-flag="tpm_targets" onclick="tpmSwitchKind('targets')" class="tpm-kind-btn shrink-0 text-xs font-bold px-3.5 py-2.5 rounded-xl whitespace-nowrap transition-all">الأهداف</button>
@@ -5200,6 +5201,7 @@
             kaizen: 'كايزن',
             why_why: 'تحليل لماذا-لماذا',
             know_why: 'اعرف لماذا',
+            pdca: 'PDCA دورة التحسين',
             tags: 'التاجات',
             machines: 'الماكينات',
             targets: 'الأهداف',
@@ -5267,7 +5269,7 @@
                 if (FEATURE_FLAGS[b.dataset.tpmFlag] === false || !pageAllowed(b.dataset.tpmFlag)) b.classList.add('hidden');
             });
             document.getElementById('tpm-print-matrix-btn').classList.toggle('hidden', kind !== 'tags');
-            const isForm = ['opl', 'kaizen', 'why_why', 'know_why', 'tags'].includes(kind);
+            const isForm = ['opl', 'kaizen', 'why_why', 'know_why', 'pdca', 'tags'].includes(kind);
             document.getElementById('tpm-new-btn').classList.toggle('hidden', !isForm);
             document.getElementById('tpm-tpl-btn').classList.toggle('hidden', !isForm);
             const adm = currentUser && (currentUser.accountType === 'admin' || currentUser.accountType === 'super_admin' || currentUser.role === 'super_admin');
@@ -5522,6 +5524,40 @@
                 <p class="text-xs font-bold text-slate-500">الدرس (شرح المعيار للأفراد):</p>
                 ${tpmTeacherFrames('les', 4)}
                 ${tpmEvalLegend()}`;
+            } else if (TPM_KIND === 'pdca') {
+                h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    ${tpmInput('القائم بالإعداد', 'issuer', 'people', {value: me.name || '', readonly: !!me.name})}
+                    ${tpmInput('تاريخ البدء', 'date', 'date', {value: today})}
+                    ${tpmInput('تاريخ المراجعة المستهدف', 'due_date', 'date')}
+                    ${tpmInput('الفريق', 'team', 'select', {options: TPM_META.teams})}
+                    ${tpmInput('الإدارة', 'department')}
+                </div>
+                ${tpmFactoryMachineFields()}
+                ${tpmInput('موضوع التحسين / المشكلة', 'title', 'textarea', {rows: 2})}
+                ${tpmInput('الهدف المستهدف', 'goal', 'textarea', {rows: 2})}
+                <div class="rounded-2xl border border-blue-100 bg-blue-50/40 p-3 space-y-3">
+                    <p class="text-xs font-extrabold text-blue-800">P — خطّط (Plan)</p>
+                    ${tpmInput('تحليل المشكلة / السبب الجذري', 'plan_cause', 'textarea', {rows: 2})}
+                    ${tpmInput('خطة العمل', 'plan_text', 'textarea', {rows: 3})}
+                </div>
+                <div class="rounded-2xl border border-amber-100 bg-amber-50/40 p-3 space-y-3">
+                    <p class="text-xs font-extrabold text-amber-800">D — نفّذ (Do)</p>
+                    ${tpmInput('ما الذي تم تنفيذه', 'do_text', 'textarea', {rows: 3})}
+                    <p class="text-[11px] font-bold text-slate-500">جدول الأنشطة:</p>
+                    ${[0,1,2,3].map(i => `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${tpmInput('النشاط ' + (i+1), 'act' + i + '_task')}${tpmInput('المسؤول', 'act' + i + '_who', 'people')}${tpmInput('الموعد', 'act' + i + '_due', 'date')}</div>`).join('')}
+                </div>
+                <div class="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3 space-y-3">
+                    <p class="text-xs font-extrabold text-emerald-800">C — افحص (Check)</p>
+                    ${tpmInput('النتائج مقارنة بالهدف', 'check_text', 'textarea', {rows: 3})}
+                </div>
+                <div class="rounded-2xl border border-violet-100 bg-violet-50/40 p-3 space-y-3">
+                    <p class="text-xs font-extrabold text-violet-800">A — صحّح ووحّد (Act)</p>
+                    ${tpmInput('الإجراء التصحيحي / التوحيد / الخطوة التالية', 'act_text', 'textarea', {rows: 3})}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">صورة قبل</span><input id="tpmf-img1" type="file" accept="image/*" class="w-full text-xs"></label>
+                    <label class="block space-y-1"><span class="text-[11px] font-bold text-slate-500">صورة بعد</span><input id="tpmf-img2" type="file" accept="image/*" class="w-full text-xs"></label>
+                </div>`;
             } else if (TPM_KIND === 'tags') {
                 h += `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     ${tpmInput('التاريخ', 'date', 'date', {value: today})}
@@ -5597,6 +5633,12 @@
                 } else if (TPM_KIND === 'know_why') {
                     payload.purpose = data.purpose || ''; payload.how_to = data.how_to || ''; payload.consequence = data.consequence || '';
                     payload.lessons = [0,1,2,3].map(i => { const t = tpmMultiVal('les'+i+'_a'), st = tpmMultiVal('les'+i+'_b'); return {date: data['les'+i+'_date'], from: t.join('، '), to: st.join('، '), from_list: t, to_list: st, eval: data['les'+i+'_ev']}; });
+                } else if (TPM_KIND === 'pdca') {
+                    payload.goal = data.goal || ''; payload.plan_text = data.plan_text || ''; payload.do_text = data.do_text || '';
+                    payload.check_text = data.check_text || ''; payload.act_text = data.act_text || '';
+                    payload.activities = [0,1,2,3].map(i => ({task: data['act'+i+'_task'], who: data['act'+i+'_who'], due: data['act'+i+'_due']})).filter(a => a.task);
+                    for (let i = 0; i < 4; i++) { delete payload['act'+i+'_task']; delete payload['act'+i+'_who']; delete payload['act'+i+'_due']; }
+                    payload.machine_name = tpmVal('machine');
                 } else if (TPM_KIND === 'tags') {
                     payload.description = data.description || ''; payload.tag_type = data.tag_type || '';
                     payload.machine_name = tpmVal('machine');
@@ -5655,7 +5697,7 @@
         }
         function tpmDetailSectionsHTML(it) {
             const ex = it.extra || {};
-            const used = new Set(['images', 'teachers', 'lessons', 'team_members', 'whys', 'effect_texts', 'effects', 'prepared_by_sap', 'imported', 'on_behalf_of', 'on_behalf_name']);
+            const used = new Set(['activities', 'images', 'teachers', 'lessons', 'team_members', 'whys', 'effect_texts', 'effects', 'prepared_by_sap', 'imported', 'on_behalf_of', 'on_behalf_name']);
             let out = '';
             const TOP = {
                 kaizen: ['model_no', 'kaizen_status', 'date', 'owner', 'department', 'factory', 'activity', 'start_date', 'end_date'],
@@ -5663,6 +5705,7 @@
                 tags: ['date', 'tag_type', 'shift', 'factory', 'machine_name', 'location', 'part_number', 'part_name'],
                 why_why: ['date', 'day', 'issuer', 'job_title', 'department', 'team', 'circle'],
                 know_why: ['date', 'issuer', 'activity_head'],
+                pdca: ['date', 'due_date', 'issuer', 'team', 'department', 'factory', 'machine_name'],
             }[TPM_KIND] || [];
             const topPairs = TOP.map(k => {
                 used.add(k);
@@ -5706,6 +5749,13 @@
                     (ex.purpose ? tpmSec('ما الذي يحدث إذا تركته كما هو؟', 'rose', tpmPara(ex.purpose)) : '') +
                     (ex.consequence ? tpmSec('لماذا تحدث هذه المشكلة؟', 'amber', tpmPara(ex.consequence)) : '') +
                     (ex.how_to ? tpmSec('الإجراء المتخذ لعلاجه', 'emerald', tpmPara(ex.how_to)) : '') + `</div>`;
+            } else if (TPM_KIND === 'pdca') {
+                ['goal', 'plan_cause', 'plan_text', 'do_text', 'check_text', 'act_text'].forEach(k => used.add(k));
+                if (ex.goal) out += tpmSec('الهدف المستهدف', 'slate', tpmPara(ex.goal, true));
+                if (ex.plan_cause || ex.plan_text) out += tpmSec('P — خطّط (Plan)', 'blue', (ex.plan_cause ? tpmKV('تحليل المشكلة / السبب الجذري', ex.plan_cause) : '') + (ex.plan_text ? tpmPara(ex.plan_text) : ''));
+                if (ex.do_text || (ex.activities || []).length) out += tpmSec('D — نفّذ (Do)', 'amber', (ex.do_text ? tpmPara(ex.do_text) : '') + tpmFrameTable((ex.activities || []).map(a => ({date: a.due, a: a.task, b: a.who})), 'a', 'b', ['الموعد', 'النشاط', 'المسؤول']));
+                if (ex.check_text) out += tpmSec('C — افحص (Check)', 'emerald', tpmPara(ex.check_text));
+                if (ex.act_text) out += tpmSec('A — صحّح ووحّد (Act)', 'violet', tpmPara(ex.act_text));
             } else if (TPM_KIND === 'tags') {
                 ['description', 'operator', 'inspector', 'executor', 'open_time', 'close_time', 'duration', 'delay_reason', 'phenomenon_type', 'main_loss', 'loss'].forEach(k => used.add(k));
                 if (ex.description) out += tpmSec('الإجراء التصحيحي', 'emerald', tpmPara(ex.description, true));
@@ -5765,6 +5815,7 @@
         }
 
         const TPM_FIELD_AR = {
+            due_date: 'تاريخ المراجعة المستهدف',
             kaizen_status: 'حالة الكايزن',
             model_no: 'رقم النموذج', issuer: 'القائم بالإعداد', date: 'التاريخ', category: 'التصنيف',
             factory: 'المصنع', machine: 'الماكينة', machine_name: 'الماكينة', team: 'الفريق', body: 'الشرح',
@@ -6346,7 +6397,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             ['opl', 'OPL'], ['kaizen', 'كايزن (عام)'],
             ['kaizen:P', 'كايزن مؤثر في الإنتاجية P'], ['kaizen:Q', 'كايزن مؤثر في الجودة Q'], ['kaizen:C', 'كايزن مؤثر في التكلفة C'],
             ['kaizen:D', 'كايزن مؤثر في النقل والتداول / الأعطال D'], ['kaizen:S', 'كايزن مؤثر في الأمان S'], ['kaizen:M', 'كايزن مؤثر في الروح المعنوية M'],
-            ['why_why', 'لماذا-لماذا'], ['know_why', 'اعرف لماذا'], ['tags', 'التاجات'],
+            ['why_why', 'لماذا-لماذا'], ['know_why', 'اعرف لماذا'], ['pdca', 'PDCA'], ['tags', 'التاجات'],
         ];
         let TPM_APPR = {config: {}, people: []};
         async function tpmLoadApprovers() {
@@ -6526,6 +6577,34 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
                     <td><span class="tp-lbl">الظاهرة</span>${tpmEsc(it.title)}</td>
                     ${(ex.whys || []).map((w, i) => `<td><span class="tp-lbl">لماذا ${i+1}</span>${tpmEsc(w)}</td>`).join('')}
                     <td><span class="tp-lbl">نقاط التحسين</span>${tpmEsc(ex.countermeasure)}</td>
+                </tr></table>`;
+            }
+            if (TPM_KIND === 'pdca') {
+                const acts = ex.activities || [], imgs = ex.images || [];
+                return `${tpmPrintHead('نموذج PDCA — دورة التحسين المستمر')}
+                <table class="tp-table">
+                    <tr>${tpmCell('رقم النموذج', no)}${tpmCell('تاريخ البدء', ex.date)}${tpmCell('تاريخ المراجعة', ex.due_date)}${tpmCell('الفريق', ex.team)}${tpmCell('الإدارة', ex.department)}</tr>
+                    <tr>${tpmCell('القائم بالإعداد', ex.issuer)}${tpmCell('المصنع', ex.factory)}${tpmCell('الماكينة', ex.machine_name || ex.machine)}${tpmCell('الحالة', (TPM_STATUS_NAMES[it.status] || [''])[0])}</tr>
+                </table>
+                <table class="tp-table tp-bigrow"><tr>
+                    <td><span class="tp-lbl">موضوع التحسين / المشكلة</span>${tpmEsc(it.title)}</td>
+                    <td><span class="tp-lbl">الهدف المستهدف</span>${tpmEsc(ex.goal)}</td>
+                </tr></table>
+                <table class="tp-table tp-bigrow"><tr>
+                    <td><span class="tp-lbl">P — خطّط Plan: تحليل المشكلة / السبب الجذري</span>${tpmEsc(ex.plan_cause)}<br><span class="tp-lbl">خطة العمل</span>${tpmEsc(ex.plan_text)}</td>
+                    <td><span class="tp-lbl">D — نفّذ Do</span>${tpmEsc(ex.do_text)}</td>
+                </tr><tr>
+                    <td><span class="tp-lbl">C — افحص Check: النتائج مقارنة بالهدف</span>${tpmEsc(ex.check_text)}</td>
+                    <td><span class="tp-lbl">A — صحّح ووحّد Act</span>${tpmEsc(ex.act_text)}</td>
+                </tr></table>
+                <table class="tp-table"><tr><td class="tp-lbl">جدول الأنشطة</td>
+                    <td><table class="tp-inner"><tr><td>#</td><td>النشاط</td><td>المسؤول</td><td>الموعد</td></tr>${[0,1,2,3].map(i => `<tr><td>${i+1}</td><td>${tpmEsc((acts[i] || {}).task)}</td><td>${tpmEsc((acts[i] || {}).who)}</td><td>${tpmEsc((acts[i] || {}).due)}</td></tr>`).join('')}</table></td>
+                </tr></table>
+                ${imgs.length ? `<table class="tp-table"><tr>${imgs.slice(0, 2).map((im, i) => `<td class="tp-img"><span class="tp-lbl">${i ? 'صورة بعد' : 'صورة قبل'}</span><img src="${tpmEsc(im.url)}"></td>`).join('')}</tr></table>` : ''}
+                <table class="tp-table"><tr>
+                    <td><span class="tp-lbl">إعداد Prepared By</span><br>${tpmEsc(ex.issuer || '')}</td>
+                    <td><span class="tp-lbl">مراجعة Reviewed By</span><br>${tpmEsc(it.reviewed_by || '')}</td>
+                    <td><span class="tp-lbl">يعتمد Approved By</span><br>${it.status === 'approved' ? tpmEsc(it.reviewed_by || '') : ''}</td>
                 </tr></table>`;
             }
             if (TPM_KIND === 'tags') {

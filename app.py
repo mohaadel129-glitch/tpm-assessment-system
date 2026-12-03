@@ -516,6 +516,7 @@ def init_db_tables():
             ("tpm_kaizen", 1, "نماذج: كايزن"),
             ("tpm_why_why", 1, "نماذج: لماذا-لماذا"),
             ("tpm_know_why", 1, "نماذج: اعرف لماذا"),
+            ("tpm_pdca", 1, "نماذج: PDCA"),
             ("tpm_tags", 1, "نماذج: التاجات"),
             ("tpm_machines", 1, "نماذج: الماكينات"),
             ("tpm_targets", 1, "الأهداف الشهرية للأفراد"),
@@ -645,6 +646,20 @@ def init_db_tables():
             created_at TIMESTAMP DEFAULT {ts_default},
             extra_json TEXT
         )""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS pdca (
+            id {id_type},
+            title TEXT NOT NULL,
+            goal TEXT, plan_text TEXT, do_text TEXT, check_text TEXT, act_text TEXT,
+            machine_id INTEGER REFERENCES machines(id) ON DELETE SET NULL,
+            part_id INTEGER REFERENCES machine_parts(id) ON DELETE SET NULL,
+            status TEXT DEFAULT 'pending_review',
+            review_note TEXT,
+            reviewed_by TEXT,
+            reviewed_at TIMESTAMP,
+            created_by TEXT,
+            created_at TIMESTAMP DEFAULT {ts_default},
+            extra_json TEXT
+        )""")
         c.execute(f"""CREATE TABLE IF NOT EXISTS machine_follow (
             id {id_type},
             report_no TEXT,
@@ -681,6 +696,7 @@ def init_db_tables():
             ("idx_tags_machine", "tags(machine_id, status)"),
             ("idx_whywhy_machine", "why_why(machine_id, status)"),
             ("idx_knowwhy_machine", "know_why(machine_id, status)"),
+            ("idx_pdca_machine", "pdca(machine_id, status)"),
             ("idx_item_links_a", "item_links(a_type, a_id)"),
             ("idx_item_links_b", "item_links(b_type, b_id)"),
             ("idx_item_media", "item_media(item_type, item_id)"),
