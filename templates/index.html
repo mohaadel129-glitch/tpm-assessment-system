@@ -5989,6 +5989,7 @@
                                 <span class="font-bold text-slate-800 text-xs">${tpmEsc(m.name)}</span>
                                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${st[1]}">${st[0]}</span>
                             </div>
+                            ${m.status !== 'running' ? `<button type="button" onclick="tpmSetMachineStatus(${m.id}, 'running')" class="w-full text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-2 py-1.5">▶ تشغيل</button>` : ''}
                             <select onchange="tpmSetMachineStatus(${m.id}, this.value)" class="w-full text-[11px] border border-slate-200 rounded-lg px-2 py-1.5">
                                 <option value="">تغيير الحالة...</option>
                                 <option value="running">شغالة</option>

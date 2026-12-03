@@ -376,6 +376,21 @@ def insert_record(conn, is_pg, tbl, title, data, sap, status=None, closed=False)
             (model_no, title, data.get("description", ""), data.get("tag_type", ""),
              data.get("location", ""), data.get("machine_id") or None, sap, extra),
         )
+    if tbl == "tags" and data.get("machine_id"):
+        # تسجيل تاج على ماكينة = الماكينة «متوقفة» (حتى لو كانت في الصيانة) لحد ما حد يعدّلها لشغالة
+        try:
+            mid = int(data.get("machine_id"))
+            c.execute(f"SELECT status FROM machines WHERE id = {ph}", (mid,))
+            r = c.fetchone()
+            if r and r[0] != "stopped":
+                c.execute(f"UPDATE machines SET status = 'stopped' WHERE id = {ph}", (mid,))
+                c.execute(
+                    f"""INSERT INTO machine_status_log (machine_id, old_status, new_status, note, changed_by, changed_at)
+                        VALUES ({ph},{ph},'stopped',{ph},{ph},{ph})""",
+                    (mid, r[0], f"توقفت تلقائيًا بسبب تسجيل تاج رقم {model_no}", sap, cairo_now()),
+                )
+        except (TypeError, ValueError):
+            pass
     if status or closed:
         c.execute(f"SELECT id FROM {tbl} ORDER BY id DESC LIMIT 1")
         new_id = c.fetchone()[0]
