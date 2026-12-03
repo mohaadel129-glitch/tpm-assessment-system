@@ -166,6 +166,7 @@ async def admin_review_evaluation(
             "⭐ تم اعتماد تقييمك الشهري",
             f"اعتمدت الإدارة تقييمك لفترة {ev['period_label']} في {ev['team_name']}. افتح تبويب «تقييمي» للاطلاع والإقرار.",
             "eval",
+            f"eval-approved:{evaluation_id}",
         )
     else:
         create_notification(

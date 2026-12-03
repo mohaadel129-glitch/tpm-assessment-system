@@ -817,7 +817,7 @@ def maybe_v6_daily():
             else:
                 title = f"حالة الغد {tomorrow}: إجازة {status}"
                 body = "غدًا إجازة مسجلة لك. بالتوفيق."
-            create_notification(c, is_pg, sap, title, body, "profile")
+            create_notification(c, is_pg, sap, title, body, "profile", f"tomorrow:{tomorrow}")
             sent += 1
         if sent:
             conn.commit()

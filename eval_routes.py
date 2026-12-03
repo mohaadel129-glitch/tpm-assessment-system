@@ -232,6 +232,7 @@ def maybe_create_dev_action(c, is_pg: bool, team_id: int, member_sap: str, crite
         "📋 خطة تطوير جديدة لك",
         f"بسبب تكرار مخالفة «{criteria_title}» أُنشئت لك خطة تطوير — تابعها في تبويب «تقييمي».",
         "eval",
+        f"devaction:{violation_record_id}" if violation_record_id else "",
     )
 
 
@@ -811,6 +812,7 @@ async def record_violation(
             f"مخالفة مسجّلة: {cr_title}",
             f"{occ_label} — الجزاء حسب اللائحة: {consequence}.",
             "eval",
+            f"violation:{rec_id}",
         )
         # من ثاني مرة: خطة تطوير تلقائية مرتبطة بالبند (مع اقتراح تدريب من مصفوفة المهارات)
         maybe_create_dev_action(c, is_pg, int(team_id), member_sap, int(criteria_id), cr_title, occurrence, rec_id, period)
