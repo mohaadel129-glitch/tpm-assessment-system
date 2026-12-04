@@ -134,6 +134,8 @@ def _norm_leave_type(v) -> Optional[str]:
         return None
     if "خصم" in s:
         return "بالخصم"
+    if "رسمي" in s:
+        return "إجازة رسمية"
     if "مخطط" in s:
         return "مخططة"
     if "شغال" in s or "عمل" in s or "حضور" in s:
@@ -215,7 +217,7 @@ async def upload_leaves(file: UploadFile = File(...), admin: Dict = Depends(get_
         if not str(_cell(row, i_type) or "").strip():
             continue  # خانة النوع فاضية (سطر القالب لم يُعبّأ): نتجاهله بدون خطأ
         if not ltype:
-            errors.append(f"سطر {n}: نوع الإجازة يجب أن يكون «مخططة» أو «بالخصم» أو «شغال» (استثناء يوم عمل)")
+            errors.append(f"سطر {n}: نوع الإجازة يجب أن يكون «مخططة» أو «بالخصم» أو «إجازة رسمية» أو «شغال» (استثناء يوم عمل)")
             continue
         if not ldate:
             errors.append(f"سطر {n}: التاريخ غير مفهوم — اكتبه بصيغة سنة-شهر-يوم (مثال 2026-11-30)")
@@ -261,7 +263,7 @@ async def upload_leaves(file: UploadFile = File(...), admin: Dict = Depends(get_
                     title = f"حالتك يوم {ldate}: شغال (استثناء)"
                     body = "سجّلت الإدارة لك يوم عمل استثنائي في هذا اليوم."
                 else:
-                    title = f"حالتك يوم {ldate}: إجازة {ltype}"
+                    title = f"حالتك يوم {ldate}: " + (ltype if ltype == OFFICIAL_OFF else f"إجازة {ltype}")
                     body = "سجّلت الإدارة لك إجازة في هذا اليوم."
             else:
                 first, last = items[0][0], items[-1][0]
@@ -498,7 +500,7 @@ def admin_day_overview(day: str = "", admin: Dict = Depends(get_current_admin)):
 
 OFFICIAL_OFF = "إجازة رسمية"
 
-SET_STATUS_CHOICES = ("شغال", "مخططة", "بالخصم", "تلقائي")
+SET_STATUS_CHOICES = ("شغال", "مخططة", "بالخصم", "إجازة رسمية", "تلقائي")
 
 
 @router.post("/api/admin/work-status/set-status")
@@ -511,14 +513,14 @@ def admin_set_status(
     notify: str = Form("1"),
     admin: Dict = Depends(require_permission("users")),
 ):
-    """تعديل حالة فرد من شاشة الحالة والورديات: شغال / مخططة / بالخصم / تلقائي (حذف السجل الصريح).
+    """تعديل حالة فرد من شاشة الحالة والورديات: شغال / مخططة / بالخصم / إجازة رسمية / تلقائي (حذف السجل الصريح).
     تغيير الحالة يحفظ سجلًا صريحًا في member_leaves بنفس منطق رفع الإكسل (الأحدث يكسب)،
     ولا يؤثر على التقييم أو الجزاءات (لا يوجد ربط لها بالإجازات)."""
     status = (status or "").strip()
     shift = (shift or "").strip()
     shift = _norm_shift(shift) or ""
     if status and status not in SET_STATUS_CHOICES:
-        raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو تلقائي.")
+        raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو إجازة رسمية أو تلقائي.")
     if shift and shift not in SHIFT_TYPES:
         raise HTTPException(status_code=400, detail="الوردية لازم تكون: الأولى أو الثانية أو الثالثة.")
     if not status and not shift:
@@ -623,11 +625,11 @@ def admin_set_status_bulk(
     """تعديل حالة وردية كاملة (أو كل الورديات) دفعة واحدة من شاشة الحالة والورديات.
     يلتقط في كل يوم من الفترة المشتركين الذين ورديتهم في ذلك اليوم هي الوردية المطلوبة
     (أو الجميع عند ترك الوردية فارغة)، ويطبّق نفس منطق تعديل حالة الفرد:
-    شغال / مخططة / بالخصم / تلقائي (حذف السجل الصريح). لا يغيّر وردية أحد."""
+    شغال / مخططة / بالخصم / إجازة رسمية / تلقائي (حذف السجل الصريح). لا يغيّر وردية أحد."""
     status = (status or "").strip()
     shift = _norm_shift(shift) or ""
     if status not in SET_STATUS_CHOICES:
-        raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو تلقائي.")
+        raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو إجازة رسمية أو تلقائي.")
     if shift and shift not in SHIFT_TYPES:
         raise HTTPException(status_code=400, detail="الوردية لازم تكون: الأولى أو الثانية أو الثالثة.")
     try:
@@ -1151,10 +1153,10 @@ def admin_template_leaves(day: str = "", filled: int = 0, admin: Dict = Depends(
     notes = [
         ("قالب رفع الإجازات (متملي بكل الموظفين وتاريخ " + d.isoformat() + ")." if filled else
          "قالب رفع الإجازات (فاضي). اكتب سطر لكل موظف لكل يوم: الرقم الساب (SAP) | الاسم | نوع الإجازة | التاريخ (سنة-شهر-يوم، مثال " + d.isoformat() + ")."),
-        "اختار «نوع الإجازة» من القائمة: مخططة / بالخصم / شغال. «شغال» معناها يوم عمل صريح (استثناء من إجازة الجمعة أو السبت).",
+        "اختار «نوع الإجازة» من القائمة: مخططة / بالخصم / إجازة رسمية / شغال. «شغال» معناها يوم عمل صريح (استثناء من إجازة الجمعة أو السبت).",
         "الصفوف اللي خانة النوع فيها فاضية بتتجاهل. سيبها فاضية لأي موظف مالوش إجازة.",
         "لإجازة يوم تاني: انسخ الصف وغيّر التاريخ (سنة-شهر-يوم). سطر لكل موظف لكل يوم.",
         "لا تغيّر أسماء الأعمدة في الصف الأول.",
     ]
     return _xlsx_template("الإجازات", ["الرقم الساب (SAP)", "الاسم", "نوع الإجازة", "التاريخ"], rows,
-                          [20, 28, 20, 16], {3: '"مخططة,بالخصم,شغال"'}, [4], notes, "leaves-template-filled" if filled else "leaves-template")
+                          [20, 28, 20, 16], {3: '"مخططة,بالخصم,إجازة رسمية,شغال"'}, [4], notes, "leaves-template-filled" if filled else "leaves-template")

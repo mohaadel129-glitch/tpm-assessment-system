@@ -1582,7 +1582,7 @@
                 <div class="grid md:grid-cols-2 gap-4">
                     <div class="border border-blue-200/70 bg-blue-50/40 rounded-2xl p-4 space-y-2.5">
                         <h4 class="text-sm font-bold text-blue-800 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> رفع ملف الإجازات</h4>
-                        <p class="text-[11px] text-slate-500 leading-relaxed">الأعمدة: الرقم الساب (SAP) | الاسم | نوع الإجازة | التاريخ — سطر لكل يوم لكل موظف. النوع: مخططة أو بالخصم، أو «شغال» كاستثناء يوم عمل. أي يوم بلا سجل يُحسب تلقائيًا: الجمعة إجازة رسمية للكل، والسبت إجازة للوردية الصباحية فقط، وباقي الأيام شغال. كل موظف يوصله إشعار بحالته.</p>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">الأعمدة: الرقم الساب (SAP) | الاسم | نوع الإجازة | التاريخ — سطر لكل يوم لكل موظف. النوع: مخططة أو بالخصم أو «إجازة رسمية»، أو «شغال» كاستثناء يوم عمل. أي يوم بلا سجل يُحسب تلقائيًا: الجمعة إجازة رسمية للكل، والسبت إجازة للوردية الصباحية فقط، وباقي الأيام شغال. كل موظف يوصله إشعار بحالته.</p>
                         <button type="button" onclick="wsTemplateDownload('leaves', this, 0)" class="w-full text-xs font-bold bg-white border border-blue-300 text-blue-800 hover:bg-blue-50 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> تنزيل قالب Excel فاضي (أعمدة وقوائم وتعليمات)</button>
                         <button type="button" onclick="wsTemplateDownload('leaves', this, 1)" class="w-full text-xs font-semibold bg-slate-50 border border-blue-300 text-blue-800 hover:bg-blue-50 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> قالب متملي بالموظفين (بكرة)</button>
                         <input id="adm-ws-leaves-file" type="file" accept=".xlsx" class="block w-full text-xs text-slate-500 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer">
@@ -1632,7 +1632,7 @@
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 mb-1">الحالة الجديدة</label>
                             <select id="adm-wsb-status" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
-                                <option value="">اختر الحالة</option><option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
+                                <option value="">اختر الحالة</option><option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="إجازة رسمية">إجازة رسمية</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
                             </select>
                         </div>
                     </div>
@@ -4011,6 +4011,7 @@
                 '': '',
                 'شغال': 'يوم عمل. لو اليوم جمعة أو سبت (وردية أولى) بيتسجل كاستثناء «شغال». في الأيام العادية بيشيل أي إجازة مسجلة.',
                 'مخططة': 'إجازة مخططة مسبقًا. تظهر في صفحة الموظف وإشعار «حالة الغد».',
+                'إجازة رسمية': 'إجازة رسمية في اليوم ده (مثلًا عيد أو عطلة رسمية). بتظهر للموظف كإجازة رسمية وفي إشعار «حالة الغد».',
                 'بالخصم': 'إجازة بالخصم. تظهر للموظف كإجازة بالخصم. الحالة دي بيانات عرض فقط ولا تؤثر على التقييم أو الجزاءات في النظام الحالي.',
                 'تلقائي': 'يمسح التسجيل اليدوي ويرجّع القاعدة الافتراضية: شغال، والجمعة إجازة رسمية، والسبت إجازة رسمية للوردية الأولى.',
             };
@@ -4054,7 +4055,7 @@
             if (!from) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'اختر «من تاريخ» الأول.'; return; }
             if (!status) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'اختر الحالة الجديدة.'; return; }
             const shiftTxt = shift ? wsShiftLabel(shift) : 'كل الورديات';
-            const stTxt = { 'شغال': 'شغال', 'مخططة': 'إجازة مخططة', 'بالخصم': 'إجازة بالخصم', 'تلقائي': 'تلقائي (القاعدة الافتراضية)' }[status] || status;
+            const stTxt = { 'شغال': 'شغال', 'مخططة': 'إجازة مخططة', 'بالخصم': 'إجازة بالخصم', 'إجازة رسمية': 'إجازة رسمية', 'تلقائي': 'تلقائي (القاعدة الافتراضية)' }[status] || status;
             if (!confirm('هيتم تعديل حالة ' + shiftTxt + ' إلى «' + stTxt + '» من ' + from + (to ? ' إلى ' + to : '') + ' لكل المشتركين في الوردية. متابعة؟')) return;
             const fd = new FormData();
             fd.append('shift', shift);
@@ -10720,7 +10721,7 @@ const TPM_KZ = {"w":[66.6,66.6,102.4,102.4,62.0,62.0,61.0,61.0,63.1,70.3,70.3,91
             <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">الحالة الجديدة</label>
                 <select id="ws-edit-status" onchange="wsEditHint()" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
-                    <option value="">بدون تغيير</option><option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
+                    <option value="">بدون تغيير</option><option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="إجازة رسمية">إجازة رسمية</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
                 </select>
             </div>
             <div>
