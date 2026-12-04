@@ -1610,6 +1610,37 @@
                     </div>
                 </div>
 
+                <div class="border border-emerald-200/70 bg-emerald-50/40 rounded-2xl p-4 space-y-3">
+                    <h4 class="text-sm font-bold text-emerald-800 flex items-center gap-1.5">👥 تعديل حالة وردية كاملة</h4>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">طبّق حالة واحدة على كل مشتركي وردية (أو كل الورديات) في يوم أو فترة، حتى 31 يومًا في المرة. الوردية تتحدد يوم بيوم حسب تسجيل كل مشترك، ومن لا وردية مسجلة له يُحسب على الأولى. لا يغيّر وردية أحد.</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="block text-[11px] font-bold text-slate-600 mb-1">من تاريخ</label><input id="adm-wsb-from" type="date" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono bg-white"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 mb-1">إلى تاريخ (اختياري)</label><input id="adm-wsb-to" type="date" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 font-mono bg-white"></div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[11px] font-bold text-slate-500">أسبوع سريع (السبت ← الخميس):</span>
+                        <button type="button" onclick="wsbWeek(0)" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200">من سبت الأسبوع ده</button>
+                        <button type="button" onclick="wsbWeek(1)" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200">من سبت الأسبوع الجاي</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">الوردية</label>
+                            <select id="adm-wsb-shift" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
+                                <option value="">كل الورديات</option><option value="صباحية">الوردية الأولى</option><option value="مسائية">الوردية الثانية</option><option value="ليلية">الوردية الثالثة</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">الحالة الجديدة</label>
+                            <select id="adm-wsb-status" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
+                                <option value="">اختر الحالة</option><option value="شغال">شغال</option><option value="مخططة">إجازة مخططة</option><option value="بالخصم">إجازة بالخصم</option><option value="تلقائي">تلقائي (القاعدة الافتراضية)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer"><input id="adm-wsb-notify" type="checkbox" checked class="w-4 h-4 accent-emerald-600"> إرسال إشعار لكل موظف اتعدّلت حالته</label>
+                    <p id="adm-wsb-msg" class="text-xs font-semibold"></p>
+                    <button onclick="saveWsBulk()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold py-2.5 rounded-xl shadow-md transition-all">تطبيق على الوردية</button>
+                </div>
+
                 <div class="border border-slate-200/70 rounded-2xl p-4 space-y-3">
                     <h4 class="text-sm font-bold text-slate-700 flex items-center gap-1.5"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> طباعة وتنزيل</h4>
                     <p class="text-[11px] text-slate-500 leading-relaxed">ملف بلوجو إتقان واللوجوهات (العربي وبنها)، تقدر تنزله PDF للطباعة أو صورة.</p>
@@ -4001,6 +4032,42 @@
                 const d = await res.json();
                 if (!res.ok) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = d.detail || 'فشل الحفظ.'; return; }
                 closeWsEdit();
+                loadWsDay(); loadWsLeaves();
+            } catch (e) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'تعذّر الاتصال.'; }
+        }
+
+        // --- تعديل حالة وردية كاملة (أو كل الورديات) ---
+        function wsbWeek(offset) {
+            const t = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) + 'T12:00:00Z');
+            const back = (t.getUTCDay() + 1) % 7; // السبت=0 ... الجمعة=6
+            t.setUTCDate(t.getUTCDate() - back + 7 * offset);
+            document.getElementById('adm-wsb-from').value = t.toISOString().slice(0, 10);
+            t.setUTCDate(t.getUTCDate() + 5);
+            document.getElementById('adm-wsb-to').value = t.toISOString().slice(0, 10);
+        }
+        async function saveWsBulk() {
+            const msg = document.getElementById('adm-wsb-msg');
+            const shift = document.getElementById('adm-wsb-shift').value;
+            const status = document.getElementById('adm-wsb-status').value;
+            const from = document.getElementById('adm-wsb-from').value;
+            const to = document.getElementById('adm-wsb-to').value;
+            if (!from) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'اختر «من تاريخ» الأول.'; return; }
+            if (!status) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'اختر الحالة الجديدة.'; return; }
+            const shiftTxt = shift ? wsShiftLabel(shift) : 'كل الورديات';
+            const stTxt = { 'شغال': 'شغال', 'مخططة': 'إجازة مخططة', 'بالخصم': 'إجازة بالخصم', 'تلقائي': 'تلقائي (القاعدة الافتراضية)' }[status] || status;
+            if (!confirm('هيتم تعديل حالة ' + shiftTxt + ' إلى «' + stTxt + '» من ' + from + (to ? ' إلى ' + to : '') + ' لكل المشتركين في الوردية. متابعة؟')) return;
+            const fd = new FormData();
+            fd.append('shift', shift);
+            fd.append('from_date', from);
+            fd.append('to_date', to);
+            fd.append('status', status);
+            fd.append('notify', document.getElementById('adm-wsb-notify').checked ? '1' : '0');
+            msg.className = 'text-xs font-semibold text-slate-400'; msg.innerText = 'جارِ التطبيق...';
+            try {
+                const res = await apiFetch('/api/admin/work-status/set-status-bulk', { method: 'POST', body: fd });
+                const d = await res.json();
+                if (!res.ok) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = d.detail || 'فشل التطبيق.'; return; }
+                msg.className = 'text-xs font-semibold text-emerald-600'; msg.innerText = 'تم: اتعدّلت حالة ' + d.members + ' مشترك (' + d.changes + ' يوم-فرد).';
                 loadWsDay(); loadWsLeaves();
             } catch (e) { msg.className = 'text-xs font-semibold text-rose-600'; msg.innerText = 'تعذّر الاتصال.'; }
         }

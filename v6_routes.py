@@ -609,6 +609,109 @@ def admin_set_status(
         conn.close()
 
 
+# ==================== تعديل حالة وردية كاملة ====================
+
+@router.post("/api/admin/work-status/set-status-bulk")
+def admin_set_status_bulk(
+    shift: str = Form(""),
+    from_date: str = Form(...),
+    to_date: str = Form(""),
+    status: str = Form(...),
+    notify: str = Form("1"),
+    admin: Dict = Depends(require_permission("users")),
+):
+    """تعديل حالة وردية كاملة (أو كل الورديات) دفعة واحدة من شاشة الحالة والورديات.
+    يلتقط في كل يوم من الفترة المشتركين الذين ورديتهم في ذلك اليوم هي الوردية المطلوبة
+    (أو الجميع عند ترك الوردية فارغة)، ويطبّق نفس منطق تعديل حالة الفرد:
+    شغال / مخططة / بالخصم / تلقائي (حذف السجل الصريح). لا يغيّر وردية أحد."""
+    status = (status or "").strip()
+    shift = _norm_shift(shift) or ""
+    if status not in SET_STATUS_CHOICES:
+        raise HTTPException(status_code=400, detail="الحالة لازم تكون: شغال أو مخططة أو بالخصم أو تلقائي.")
+    if shift and shift not in SHIFT_TYPES:
+        raise HTTPException(status_code=400, detail="الوردية لازم تكون: الأولى أو الثانية أو الثالثة.")
+    try:
+        d1 = date.fromisoformat((from_date or "").strip())
+        d2 = date.fromisoformat((to_date or "").strip() or from_date.strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="التاريخ غير صحيح.")
+    if d2 < d1:
+        raise HTTPException(status_code=400, detail="تاريخ النهاية قبل البداية.")
+    if (d2 - d1).days > 30:
+        raise HTTPException(status_code=400, detail="الحد الأقصى 31 يومًا في المرة الواحدة.")
+    days = []
+    d = d1
+    while d <= d2:
+        days.append(d.isoformat())
+        d += timedelta(days=1)
+    conn, is_pg = get_db()
+    c = conn.cursor()
+    ph = _ph(is_pg)
+    try:
+        c.execute("SELECT sap_id, name FROM users ORDER BY name")
+        users = [(str(r[0]), r[1] or "") for r in c.fetchall()]
+        # آخر وردية مسجلة لكل مشترك على الإطلاق (تظل سارية عند غياب فترة تغطي اليوم، مثل تعديل الفرد)
+        c.execute("SELECT sap_id, shift, to_date, created_at FROM member_shifts ORDER BY to_date DESC, created_at DESC")
+        latest_shift: Dict[str, str] = {}
+        for r in c.fetchall():
+            latest_shift.setdefault(str(r[0]), r[1])
+        changes = 0
+        affected: Dict[str, Dict] = {}
+        for iso in days:
+            c.execute(
+                f"SELECT sap_id, shift FROM member_shifts WHERE from_date <= {ph} AND to_date >= {ph} ORDER BY created_at DESC",
+                (iso, iso),
+            )
+            day_shift: Dict[str, str] = {}
+            for r in c.fetchall():
+                day_shift.setdefault(str(r[0]), r[1])
+            for sap, name in users:
+                member_shift = _norm_shift(day_shift.get(sap) or latest_shift.get(sap) or "") or "صباحية"
+                if shift and member_shift != shift:
+                    continue
+                c.execute(f"DELETE FROM member_leaves WHERE sap_id = {ph} AND leave_date = {ph}", (sap, iso))
+                if status == "تلقائي":
+                    eff = _resolve_status(c, is_pg, sap, iso, None)
+                elif status == "شغال" and _weekend_default(c, is_pg, sap, iso) is None:
+                    eff = "شغال"  # يوم عمل عادي أصلًا: لا حاجة لسجل صريح
+                else:
+                    c.execute(
+                        f"INSERT INTO member_leaves (sap_id, name, leave_type, leave_date, batch_id) VALUES ({ph},{ph},{ph},{ph},{ph})",
+                        (sap, name, status, iso, "manual-bulk"),
+                    )
+                    eff = status
+                changes += 1
+                affected.setdefault(sap, {"name": name, "results": []})["results"].append((iso, eff))
+        if notify == "1":
+            for sap, info in affected.items():
+                results = info["results"]
+                if len(results) == 1:
+                    iso, eff = results[0]
+                    title = f"حالتك يوم {iso}: " + ("شغال" if eff == "شغال" else (eff if eff == OFFICIAL_OFF else f"إجازة {eff}"))
+                    body = "عدّلت الإدارة حالتك في هذا اليوم."
+                else:
+                    eff_set = sorted({e for _i, e in results})
+                    title = f"تم تعديل حالتك من {results[0][0]} إلى {results[-1][0]}"
+                    body = "الحالة الجديدة: " + "، ".join(eff_set) + ". التفاصيل في صفحتك الشخصية."
+                create_notification(c, is_pg, sap, title, body, "profile")
+        c.execute(
+            f"INSERT INTO status_uploads (batch_id, kind, filename, rows_count, uploaded_by) VALUES ({ph},{ph},{ph},{ph},{ph})",
+            ("manual-bulk", "manual-status-bulk", f"{shift or 'الكل'}:{status}:{days[0]}..{days[-1]}", changes, str(admin.get("sap_id", ""))),
+        )
+        conn.commit()
+        return {
+            "ok": True,
+            "days": len(days),
+            "members": len(affected),
+            "changes": changes,
+            "shift": shift,
+            "status": status,
+            "notified": notify == "1",
+        }
+    finally:
+        conn.close()
+
+
 # ==================== واجهة الموظف ====================
 
 def _weekend_default(c, is_pg: bool, sap: str, d_iso: str) -> Optional[str]:
